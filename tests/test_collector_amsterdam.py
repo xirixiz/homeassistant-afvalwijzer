@@ -1,5 +1,7 @@
 """Tests for Amsterdam's first-weekday-of-the-month collections."""
 
+from unittest.mock import Mock
+
 from datetime import datetime, timedelta
 import json
 
@@ -480,6 +482,27 @@ def test_fetch_gives_up_when_no_variant_is_valid():
         amsterdam._fetch_waste_data_raw_temp(
             session, "https://x", [{"a": "b"}], timeout=(1, 1), verify=True
         )
+
+
+def test_request_sends_custom_user_agent():
+    """The Amsterdam gateway blocks the default python-requests User-Agent."""
+    response = Mock(spec=requests.Response)
+    response.status_code = 200
+    response.text = json.dumps(ITEMS, indent=2)
+    response.json.return_value = ITEMS
+
+    session = Mock(spec=requests.Session)
+    session.get.return_value = response
+
+    result = amsterdam.get_waste_data_raw(
+        "amsterdam", "1011 ab", 7, "", session=session
+    )
+
+    assert result
+    assert (
+        session.get.call_args.kwargs["headers"]["User-Agent"]
+        == amsterdam._USER_AGENT
+    )
 
 
 @pytest.mark.freeze_time("2027-03-03 12:00:00")
