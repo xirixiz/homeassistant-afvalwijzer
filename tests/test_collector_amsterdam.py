@@ -438,10 +438,12 @@ class FakeSession:
         """Store the responses, answered in order."""
         self.responses = list(responses)
         self.params = []
+        self.headers = []
 
-    def get(self, url, params=None, **_kwargs):
+    def get(self, url, params=None, headers=None, **_kwargs):
         """Answer a GET."""
         self.params.append(params)
+        self.headers.append(headers)
         return self.responses.pop(0)
 
 
@@ -531,3 +533,17 @@ def test_get_waste_data_raw_rejects_an_unknown_provider():
     """Only the Amsterdam provider is accepted."""
     with pytest.raises(ValueError):
         amsterdam.get_waste_data_raw("rova", "1011AB", "7", "", session=FakeSession())
+
+
+@pytest.mark.freeze_time("2027-03-03 12:00:00")
+def test_every_request_sends_the_custom_user_agent():
+    """The gateway blocks python-requests/x.y, on the first try and on retries."""
+    session = FakeSession(FakeResponse(text="{}"), FakeResponse(ITEMS))
+
+    result = amsterdam.get_waste_data_raw(
+        "amsterdam", "1011 ab", 7, "b", session=session
+    )
+
+    assert result
+    assert len(session.headers) == 2
+    assert session.headers == [{"User-Agent": amsterdam._USER_AGENT}] * 2
