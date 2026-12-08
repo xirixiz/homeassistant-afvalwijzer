@@ -16,7 +16,7 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
           allowed-endpoints: >
@@ -39,7 +39,7 @@ jobs:
           fi
       - run: zip -r ../../afvalwijzer.zip . -x "*/__pycache__/*" "__pycache__/*"
         working-directory: custom_components/afvalwijzer
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: "afvalwijzer.zip"
           generate_release_notes: true
