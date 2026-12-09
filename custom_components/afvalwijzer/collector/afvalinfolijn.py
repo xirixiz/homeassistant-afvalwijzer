@@ -91,13 +91,18 @@ def _normalize_suffix(suffix: str) -> str:
 def _select_address(
     addresses: list[dict[str, Any]], suffix: str
 ) -> dict[str, Any] | None:
-    """Return the address with the given suffix, or else the first one."""
+    """Return the address with the given suffix.
+
+    Without a suffix, or with only one address, the first one is used.
+    """
     wanted = _normalize_suffix(suffix)
     for address in addresses:
         found = f"{address.get('adr_huisletter') or ''}{address.get('adr_toevoeging') or ''}"
         if _normalize_suffix(found) == wanted:
             return address
-    return addresses[0] if addresses else None
+    if addresses and (not wanted or len(addresses) == 1):
+        return addresses[0]
+    return None
 
 
 def _log_in(
@@ -152,13 +157,16 @@ def _parse_waste_data_raw(
 ) -> list[dict[str, str]]:
     """Return the pickups, sorted and without duplicates."""
     names = {
-        stream.get("fra_id"): (stream.get("fra_name") or "").strip()
+        stream["fra_id"]: (stream.get("fra_name") or "").strip()
         for stream in waste_data_raw_temp["afvalstromen"]
+        if stream.get("fra_id") is not None
     }
 
     pickups: set[tuple[str, str]] = set()
     for pickup in waste_data_raw_temp["inzameldagen"]:
-        name = names.get(pickup.get("fra_id"))
+        if pickup.get("fra_id") is None:
+            continue
+        name = names.get(pickup["fra_id"])
         pickup_date = pickup.get("rtd_datum")
         if not name or not pickup_date:
             continue
