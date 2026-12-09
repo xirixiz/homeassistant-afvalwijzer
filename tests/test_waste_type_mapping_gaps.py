@@ -37,6 +37,13 @@ from custom_components.afvalwijzer.common.main_functions import waste_type_renam
         ("Déchets ménagers résiduels", "restafval"),
         ("Déchets organiques", "gft"),
         ("Rest afval", "restafval"),
+        ("Fijn huishoudelijk restafval", "restafval"),
+        ("Groente, fruit en tuinafval", "gft"),
+        ("Plastic, Blik en Drankenkartons", "pmd"),
+        ("PBD afval", "pmd"),
+        ("PMD afval", "pmd"),
+        ("GFT+E afval", "gft"),
+        ("OPK afval", "papier"),
     ],
 )
 def test_label_is_mapped(label, expected):

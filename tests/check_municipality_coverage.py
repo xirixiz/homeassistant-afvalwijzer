@@ -24,12 +24,9 @@ LOGGER = logging.getLogger(__name__)
 # verified against live provider APIs (not just missing test data). Keep in
 # sync with the "Known unsupported municipalities" list in README.md.
 KNOWN_UNSUPPORTED_MUNICIPALITIES = {
-    "Bergen (L.)",
-    "Gennep",
     "Haaksbergen",
     "Landsmeer",
     "Schiermonnikoog",
-    "Texel",
     "Vlieland",
     "Weert",
 }

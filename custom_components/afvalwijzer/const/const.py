@@ -6,6 +6,11 @@ VERSION = "2026.1026"
 
 ISSUE_URL = "https://github.com/xirixiz/homeassistant-afvalwijzer/issues"
 
+SENSOR_COLLECTORS_AFVALINFOLIJN = {
+    "afvalinfolijn": "https://api.afvalinfolijn.nl",
+    "afvalinzicht": "https://api.afvalinfolijn.nl",
+}
+
 SENSOR_COLLECTORS_AMSTERDAM = {
     "amsterdam": "https://api.data.amsterdam.nl/v1/afvalwijzer/afvalwijzer",
 }
