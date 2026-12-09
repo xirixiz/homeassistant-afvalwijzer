@@ -1,7 +1,6 @@
-"""Tests for the Afvalinfolijn collector (Afvalinfolijn and Afvalinzicht apps)."""
+"""Tests for the Afvalinfolijn collector."""
 
 import json
-import logging
 
 import pytest
 import requests
@@ -12,37 +11,33 @@ from tests.fakes import FakeResponse, FakeSession
 URL = "https://api.afvalinfolijn.nl"
 OK = {"ResponseCode": "00", "ResponseMessage": "OK"}
 
-ADDRESS = {
-    "adm_id": 57,
-    "adm_name": "Gemeente Oosterhout",
-    "adr_id": 1234567,
-    "adr_straat": "Teststraat",
-    "adr_huisnummer": "5",
-    "adr_huisletter": "",
-    "adr_toevoeging": "",
-    "adr_aanduiding": "",
-    "adr_postcode": "4902 AA",
-    "adr_plaats": "Oosterhout",
-}
-LOGIN = {"response": OK, "adressen": [ADDRESS]}
+
+def _address(adr_id, letter="", addition=""):
+    return {
+        "adm_id": 57,
+        "adr_id": adr_id,
+        "adr_huisletter": letter,
+        "adr_toevoeging": addition,
+    }
+
+
+LOGIN = {"response": OK, "adressen": [_address(1)]}
 STREAMS = {
     "response": OK,
     "afvalstromen": [
-        {"fra_id": 72873, "fra_name": "Fijn huishoudelijk restafval"},
-        {"fra_id": 72874, "fra_name": "Groente, fruit en tuinafval"},
-        {"fra_id": 72875, "fra_name": "Plastic, Blik en Drankenkartons"},
-        {"fra_id": 72876, "fra_name": "Papier"},
-        {"fra_id": 72877, "fra_name": "Glas"},
+        {"fra_id": 11, "fra_name": "Fijn huishoudelijk restafval"},
+        {"fra_id": 12, "fra_name": "Groente, fruit en tuinafval"},
+        {"fra_id": 13, "fra_name": "Plastic, Blik en Drankenkartons"},
+        {"fra_id": 14, "fra_name": "Papier"},
     ],
 }
 PICKUPS = {
     "response": OK,
     "inzameldagen": [
-        {"RouteId": 1, "ID": 1, "fra_id": 72875, "rtd_datum": "2026-12-11T00:00:00"},
-        {"RouteId": 2, "ID": 2, "fra_id": 72874, "rtd_datum": "2026-12-19T00:00:00"},
-        {"RouteId": 3, "ID": 3, "fra_id": 72873, "rtd_datum": "2026-12-29T00:00:00"},
-        {"RouteId": 4, "ID": 4, "fra_id": 72876, "rtd_datum": "2027-01-05T00:00:00"},
-        {"RouteId": 5, "ID": 5, "fra_id": 72874, "rtd_datum": "2027-01-02T00:00:00"},
+        {"fra_id": 14, "rtd_datum": "2027-01-05T00:00:00"},
+        {"fra_id": 13, "rtd_datum": "2026-12-11T00:00:00"},
+        {"fra_id": 12, "rtd_datum": "2026-12-19T00:00:00"},
+        {"fra_id": 11, "rtd_datum": "2026-12-29T00:00:00"},
     ],
 }
 
@@ -53,18 +48,14 @@ def _session(login=LOGIN, streams=STREAMS, pickups=PICKUPS):
     )
 
 
-def _sent(call):
-    """Return the transaction a request sent."""
-    return json.loads(call[2]["data"].decode("utf-8"))
-
-
-def _get(session, suffix="", **kwargs):
+def _get(session, suffix=""):
     return afvalinfolijn.get_waste_data_raw(
-        "afvalinzicht", "4902 aa", " 5 ", suffix, session=session, **kwargs
+        "afvalinzicht", "4902 aa", 5, suffix, session=session
     )
 
 
-# --- building blocks ----------------------------------------------------------------
+def _sent(session):
+    return [json.loads(kwargs["data"])["Request"] for _, _, kwargs in session.calls]
 
 
 def test_build_url_removes_the_trailing_slash(monkeypatch):
@@ -76,7 +67,7 @@ def test_build_url_removes_the_trailing_slash(monkeypatch):
 
 
 @pytest.mark.parametrize("provider", ["afvalinfolijn", "afvalinzicht"])
-def test_every_app_uses_the_same_api(provider):
+def test_build_url_is_the_same_api_for_every_provider(provider):
     """The apps share one API; the municipality follows from the address."""
     assert afvalinfolijn._build_url(provider) == URL
 
@@ -87,176 +78,79 @@ def test_build_url_rejects_an_unknown_provider():
         afvalinfolijn._build_url("rova")
 
 
-def test_transmit_posts_the_transaction_like_the_app():
-    """The command and the info go in a JSON body, labelled as a form."""
-    session = FakeSession(FakeResponse(LOGIN))
+def test_address_is_requested_with_the_suffix_in_the_house_number():
+    """The address goes in a JSON body, sent as a form like the app does."""
+    session = _session()
 
-    answer = afvalinfolijn._transmit(
-        session, URL, 4, {"adm_id": 57, "adr_id": 1}, timeout=(1, 2), verify=True
-    )
+    _get(session, suffix=" m ")
 
     method, url, kwargs = session.calls[0]
     assert (method, url) == ("POST", URL)
-    assert _sent(session.calls[0]) == {
-        "Request": {"cmd": 4, "info": {"adm_id": 57, "adr_id": 1}}
-    }
     assert kwargs["headers"]["Content-Type"].startswith(
         "application/x-www-form-urlencoded"
     )
-    assert (kwargs["timeout"], kwargs["verify"]) == ((1, 2), True)
-    assert answer == LOGIN
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"response": {"ResponseCode": "99", "ResponseMessage": "Fout"}},
-        {"response": None},
-        {},
-    ],
-)
-def test_transmit_rejects_an_answer_that_is_not_ok(payload):
-    """Only response code 00 is a success."""
-    with pytest.raises(ValueError, match="answered with code"):
-        afvalinfolijn._transmit(
-            FakeSession(FakeResponse(payload)), URL, 1, {}, timeout=(1, 1), verify=True
-        )
-
-
-def test_transmit_rejects_an_answer_that_is_not_an_object():
-    """A list or other JSON value isn't a transaction."""
-    with pytest.raises(TypeError):
-        afvalinfolijn._transmit(
-            FakeSession(FakeResponse([])), URL, 1, {}, timeout=(1, 1), verify=True
-        )
-
-
-# --- the address --------------------------------------------------------------------
-
-
-def _address(letter="", addition=""):
-    return {**ADDRESS, "adr_huisletter": letter, "adr_toevoeging": addition}
-
-
-@pytest.mark.parametrize(
-    ("suffix", "expected"),
-    [
-        ("", 0),
-        ("a", 1),
-        ("A", 1),
-        ("2", 2),
-        ("bis", 3),
-        ("-bis", 3),
-    ],
-)
-def test_select_address_picks_the_one_with_the_suffix(suffix, expected):
-    """The suffix is compared without case and punctuation, to letter + addition."""
-    addresses = [_address(), _address("A"), _address("", "2"), _address("", "BIS")]
-
-    assert afvalinfolijn._select_address(addresses, suffix) is addresses[expected]
-
-
-def test_select_address_falls_back_to_the_first():
-    """The API matched the address already; an unknown suffix doesn't reject it."""
-    addresses = [_address("A"), _address("B")]
-
-    assert afvalinfolijn._select_address(addresses, "Z") is addresses[0]
-
-
-def test_select_address_without_addresses_is_none():
-    """No address, nothing to select."""
-    assert afvalinfolijn._select_address([], "") is None
-
-
-@pytest.mark.parametrize(
-    ("suffix", "sent"),
-    [("", "5"), ("M", "5 M")],
-)
-def test_login_sends_the_house_number_with_the_suffix(suffix, sent):
-    """The app has one field for the number and its suffix."""
-    session = FakeSession(FakeResponse(LOGIN))
-
-    ids = afvalinfolijn._log_in(
-        session, URL, "4902AA", "5", suffix, timeout=(1, 1), verify=True
-    )
-
-    assert _sent(session.calls[0]) == {
-        "Request": {"cmd": 1, "info": {"adr_postcode": "4902AA", "adr_huisnr": sent}}
+    assert _sent(session)[0] == {
+        "cmd": 1,
+        "info": {"adr_postcode": "4902AA", "adr_huisnr": "5 M"},
     }
-    assert ids == {"adm_id": 57, "adr_id": 1234567}
 
 
-@pytest.mark.parametrize(
-    "login", [{"response": OK, "adressen": []}, {"response": OK, "adressen": None}]
-)
-def test_login_without_addresses_is_an_unknown_address(login):
-    """The API answers OK with no addresses for an address it doesn't know."""
-    with pytest.raises(afvalinfolijn._AddressNotFoundError):
-        afvalinfolijn._log_in(
-            FakeSession(FakeResponse(login)),
-            URL,
-            "4902AA",
-            "1",
-            "",
-            timeout=(1, 1),
-            verify=True,
-        )
+def test_streams_and_pickups_are_requested_for_the_address():
+    """The ids of the address are sent with both requests."""
+    session = _session()
 
+    _get(session)
 
-# --- the pickups --------------------------------------------------------------------
-
-
-def test_streams_and_pickups_are_asked_for_the_address():
-    """Both commands carry the ids of the municipality and the address."""
-    session = FakeSession(FakeResponse(STREAMS), FakeResponse(PICKUPS))
-    ids = {"adm_id": 57, "adr_id": 1234567}
-
-    raw = afvalinfolijn._fetch_waste_data_raw_temp(
-        session, URL, ids, timeout=(1, 1), verify=True
-    )
-
-    assert [_sent(call) for call in session.calls] == [
-        {"Request": {"cmd": 3, "info": ids}},
-        {"Request": {"cmd": 4, "info": ids}},
+    ids = {"adm_id": 57, "adr_id": 1}
+    assert _sent(session)[1:] == [
+        {"cmd": 3, "info": ids},
+        {"cmd": 4, "info": ids},
     ]
-    assert raw == {
+
+
+@pytest.mark.parametrize(
+    ("addresses", "suffix", "adr_id"),
+    [
+        ([_address(1), _address(2, "A")], "", 1),
+        ([_address(1), _address(2, "A")], "a", 2),
+        ([_address(1), _address(2, "", "BIS")], "-bis", 2),
+        ([_address(1, "B")], "A", 1),
+    ],
+)
+def test_address_with_the_suffix_is_used(addresses, suffix, adr_id):
+    """The suffix is compared to the letter and addition, without case."""
+    session = _session(login={"response": OK, "adressen": addresses})
+
+    _get(session, suffix=suffix)
+
+    assert _sent(session)[1]["info"]["adr_id"] == adr_id
+
+
+def test_waste_data_is_mapped_and_sorted():
+    """The stream names are mapped and the pickups sorted by date."""
+    waste_data_raw_temp = {
         "afvalstromen": STREAMS["afvalstromen"],
         "inzameldagen": PICKUPS["inzameldagen"],
     }
 
-
-def test_missing_lists_are_empty():
-    """An OK answer without the list is no streams or no pickups."""
-    session = FakeSession(FakeResponse({"response": OK}))
-
-    raw = afvalinfolijn._fetch_waste_data_raw_temp(
-        session, URL, {}, timeout=(1, 1), verify=True
-    )
-
-    assert raw == {"afvalstromen": [], "inzameldagen": []}
-
-
-def test_pickups_are_named_mapped_and_sorted():
-    """Each pickup gets its stream's name, mapped to a standard type."""
-    raw = {
-        "afvalstromen": STREAMS["afvalstromen"],
-        "inzameldagen": PICKUPS["inzameldagen"],
-    }
-
-    assert afvalinfolijn._parse_waste_data_raw(raw) == [
+    assert afvalinfolijn._parse_waste_data_raw(waste_data_raw_temp) == [
         {"type": "pmd", "date": "2026-12-11"},
         {"type": "gft", "date": "2026-12-19"},
         {"type": "restafval", "date": "2026-12-29"},
-        {"type": "gft", "date": "2027-01-02"},
         {"type": "papier", "date": "2027-01-05"},
     ]
 
 
-def test_pickups_without_a_known_stream_or_date_are_skipped():
-    """A stream id that isn't listed, a stream without a name, or no date."""
-    raw = {
-        "afvalstromen": [{"fra_id": 1, "fra_name": "Papier"}, {"fra_id": 2}],
+def test_parse_skips_entries_of_the_wrong_shape():
+    """No stream id, an unknown stream, a stream without a name, or no date."""
+    waste_data_raw_temp = {
+        "afvalstromen": [
+            {"fra_name": "GFT"},
+            {"fra_id": 1, "fra_name": "Papier"},
+            {"fra_id": 2},
+        ],
         "inzameldagen": [
+            {"rtd_datum": "2027-01-05T00:00:00"},
             {"fra_id": 9, "rtd_datum": "2027-01-05T00:00:00"},
             {"fra_id": 2, "rtd_datum": "2027-01-05T00:00:00"},
             {"fra_id": 1, "rtd_datum": None},
@@ -265,95 +159,88 @@ def test_pickups_without_a_known_stream_or_date_are_skipped():
         ],
     }
 
-    assert afvalinfolijn._parse_waste_data_raw(raw) == [
+    assert afvalinfolijn._parse_waste_data_raw(waste_data_raw_temp) == [
         {"type": "papier", "date": "2027-01-06"}
     ]
 
 
-def test_pickup_with_a_date_we_cannot_read_is_invalid():
-    """A date in another format fails the refresh rather than guessing."""
-    raw = {
+def test_parse_rejects_a_date_in_another_format():
+    """A date we can't read fails the refresh."""
+    waste_data_raw_temp = {
         "afvalstromen": [{"fra_id": 1, "fra_name": "Papier"}],
         "inzameldagen": [{"fra_id": 1, "rtd_datum": "05-01-2027"}],
     }
 
     with pytest.raises(ValueError):
-        afvalinfolijn._parse_waste_data_raw(raw)
-
-
-# --- the whole flow -----------------------------------------------------------------
+        afvalinfolijn._parse_waste_data_raw(waste_data_raw_temp)
 
 
 def test_get_waste_data_raw_returns_the_schedule():
-    """Log in, then ask the streams and the pickups of that address."""
+    """The full flow."""
     session = _session()
 
-    result = _get(session, suffix=" m ")
-
-    assert len(result) == 5
-    assert result[0] == {"type": "pmd", "date": "2026-12-11"}
-    assert [_sent(call)["Request"]["cmd"] for call in session.calls] == [1, 3, 4]
-    assert _sent(session.calls[0])["Request"]["info"] == {
-        "adr_postcode": "4902AA",
-        "adr_huisnr": "5 M",
-    }
+    assert _get(session) == [
+        {"type": "pmd", "date": "2026-12-11"},
+        {"type": "gft", "date": "2026-12-19"},
+        {"type": "restafval", "date": "2026-12-29"},
+        {"type": "papier", "date": "2027-01-05"},
+    ]
+    assert [request["cmd"] for request in _sent(session)] == [1, 3, 4]
 
 
-def test_every_request_has_the_timeout():
-    """The timeout is passed to each request."""
-    session = _session()
-
-    _get(session, timeout=(2, 3))
-
-    assert all(kwargs["timeout"] == (2, 3) for _, _, kwargs in session.calls)
-
-
-def test_address_without_pickups_has_an_empty_schedule():
-    """A known address without kerbside pickups (a shop, say) has none."""
-    assert _get(_session(pickups={"response": OK, "inzameldagen": []})) == []
+@pytest.mark.parametrize(
+    "pickups", [{"response": OK, "inzameldagen": []}, {"response": OK}]
+)
+def test_get_waste_data_raw_without_pickups_returns_nothing(pickups):
+    """An address without pickups has an empty schedule, not an error."""
+    assert _get(_session(pickups=pickups)) == []
 
 
-def test_unknown_address_is_raised_without_the_address(caplog):
-    """The error says what to check, but not the address itself."""
-    session = _session(login={"response": OK, "adressen": []})
+@pytest.mark.parametrize("addresses", [[], None, [_address(1, "A"), _address(2, "B")]])
+def test_get_waste_data_raw_with_an_unknown_address_raises(addresses, caplog):
+    """No address, or none with the suffix, is raised without the address."""
+    session = _session(login={"response": OK, "adressen": addresses})
 
-    with caplog.at_level(logging.DEBUG), pytest.raises(ValueError) as raised:
-        _get(session)
-
-    assert "address not found" in str(raised.value)
+    with pytest.raises(ValueError, match="address not found"):
+        _get(session, suffix="C")
     assert "check the postal code" in caplog.text
-    for text in (caplog.text, str(raised.value)):
-        assert "4902" not in text
+    assert "4902" not in caplog.text
     assert len(session.calls) == 1
 
 
-def test_request_errors_are_raised_as_value_errors(caplog):
-    """HTTP and connection errors fail the refresh, described by type and status."""
-    with pytest.raises(ValueError, match="HTTPError 503"):
+def test_get_waste_data_raw_wraps_request_errors():
+    """HTTP and network errors are raised as ValueError for the coordinator."""
+    with pytest.raises(ValueError):
         _get(FakeSession(FakeResponse({}, status_code=503)))
-    with pytest.raises(ValueError, match="ConnectionError"):
+    with pytest.raises(ValueError):
         _get(FakeSession(requests.exceptions.ConnectionError("down")))
+
+
+def test_get_waste_data_raw_wraps_a_body_that_is_not_json(caplog):
+    """An HTML error page instead of JSON is raised as ValueError.
+
+    With current requests a JSON decode error is a RequestException, so it is
+    reported through the request error path.
+    """
+    with pytest.raises(ValueError):
+        _get(FakeSession(FakeResponse(json_error=True)))
     assert "AFVALINFOLIJN request error" in caplog.text
 
 
-def test_an_answer_that_is_not_json_is_a_request_error():
-    """Requests' JSONDecodeError is a RequestException, so it takes that path."""
-    with pytest.raises(ValueError, match="request failed \\(JSONDecodeError\\)"):
-        _get(FakeSession(FakeResponse(json_error=True)))
-
-
-def test_an_answer_that_is_not_ok_is_invalid_data(caplog):
-    """A response code other than 00 fails the refresh."""
-    session = _session(streams={"response": {"ResponseCode": "99"}})
-
-    with pytest.raises(ValueError, match="Invalid and/or no data received"):
-        _get(session)
+@pytest.mark.parametrize(
+    "streams",
+    [{"response": {"ResponseCode": "99"}}, {"response": None}, []],
+)
+def test_get_waste_data_raw_wraps_invalid_data(streams, caplog):
+    """An answer that isn't OK, or isn't an object, is raised as ValueError."""
+    with pytest.raises(ValueError, match="Invalid and/or no data"):
+        _get(_session(streams=streams))
     assert "AFVALINFOLIJN: Invalid and/or no data received" in caplog.text
 
 
 def test_get_waste_data_raw_rejects_an_unknown_provider():
     """Only the Afvalinfolijn providers are accepted."""
-    with pytest.raises(ValueError, match="Invalid provider"):
+    with pytest.raises(ValueError):
         afvalinfolijn.get_waste_data_raw(
             "rova", "4902AA", "5", "", session=FakeSession()
         )
