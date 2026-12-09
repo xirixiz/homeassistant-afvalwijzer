@@ -49,6 +49,7 @@ def test_provider_supports_notifications_handles_none():
 
 # collector module name -> the constant listing its providers
 PROVIDER_SETS = {
+    "afvalinfolijn": const.SENSOR_COLLECTORS_AFVALINFOLIJN,
     "amsterdam": const.SENSOR_COLLECTORS_AMSTERDAM,
     "burgerportaal": const.SENSOR_COLLECTORS_BURGERPORTAAL,
     "circulus": const.SENSOR_COLLECTORS_CIRCULUS,

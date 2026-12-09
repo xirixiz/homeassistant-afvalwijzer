@@ -14,12 +14,9 @@ _Component to integrate with the following providers/communities._
 
 This custom component tries to support as much as possible, but there are some municipalities which we can't support at this time.
 
-- Bergen (Limburg)
-- Gennep
 - Haaksbergen
 - Landsmeer
 - Schiermonnikoog
-- Texel
 - Vlieland
 - Weert
 
@@ -29,6 +26,8 @@ This custom component tries to support as much as possible, but there are some m
 | -------------------------------| -------------------------------- |
 | ACV                            | ximmio                           |
 | Afval3xBeter                   | opzet                            |
+| Afvalinfolijn                  | Bergen (L.), Gennep, Texel       |
+| Afvalinzicht                   | afvalinfolijn (Oosterhout)       |
 | Afvalstoffendienst             | opzet                            |
 | Almere                         | ximmio                           |
 | Alphen aan den Rijn            | opzet                            |

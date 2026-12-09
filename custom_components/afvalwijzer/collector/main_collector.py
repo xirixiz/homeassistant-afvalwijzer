@@ -6,6 +6,7 @@ import requests
 
 from ..common.waste_data_transformer import WasteDataTransformer
 from ..const.const import (
+    SENSOR_COLLECTORS_AFVALINFOLIJN,
     SENSOR_COLLECTORS_AMSTERDAM,
     SENSOR_COLLECTORS_BURGERPORTAAL,
     SENSOR_COLLECTORS_CIRCULUS,
@@ -26,6 +27,7 @@ from ..const.const import (
     SENSOR_COLLECTORS_XIMMIO_IDS,
 )
 from . import (
+    afvalinfolijn,
     amsterdam,
     burgerportaal,
     circulus,
@@ -129,6 +131,7 @@ class MainCollector:
             # list of providers with common parameter signatures
             common_providers = [
                 (SENSOR_COLLECTORS_MIJNAFVALWIJZER, mijnafvalwijzer.get_waste_data_raw),
+                (SENSOR_COLLECTORS_AFVALINFOLIJN, afvalinfolijn.get_waste_data_raw),
                 (SENSOR_COLLECTORS_AMSTERDAM, amsterdam.get_waste_data_raw),
                 (SENSOR_COLLECTORS_BURGERPORTAAL, burgerportaal.get_waste_data_raw),
                 (SENSOR_COLLECTORS_CIRCULUS, circulus.get_waste_data_raw),
