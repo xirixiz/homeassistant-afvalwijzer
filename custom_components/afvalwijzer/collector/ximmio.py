@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-import socket
 from typing import Any
 
 import requests
-from urllib3.util import connection as urllib3_connection
 
 from ..common.main_functions import describe_request_error, waste_type_rename
 from ..const.const import (
@@ -22,35 +20,6 @@ _DEFAULT_TIMEOUT: tuple[float, float] = (5.0, 60.0)
 
 # Ximmio reports PMD as "plastic".
 _TYPE_ALIASES = {"plastic": "pmd"}
-
-
-def _post_ipv4_then_ipv6(
-    session: requests.Session,
-    url: str,
-    **kwargs: Any,
-) -> requests.Response:
-    """Try POST via IPv4 first; if that fails (DNS/connect), try IPv6."""
-    original_allowed = urllib3_connection.allowed_gai_family
-    last_err: BaseException | None = None
-
-    try:
-        urllib3_connection.allowed_gai_family = lambda: socket.AF_INET
-        return session.post(url=url, **kwargs)
-    except requests.exceptions.RequestException as err_v4:
-        last_err = err_v4
-    finally:
-        urllib3_connection.allowed_gai_family = original_allowed
-
-    try:
-        urllib3_connection.allowed_gai_family = lambda: socket.AF_INET6
-        return session.post(url=url, **kwargs)
-    except requests.exceptions.RequestException as err_v6:
-        # The message of a request error holds the URL; describe the error instead.
-        raise ValueError(
-            f"POST failed (IPv4 then IPv6): {describe_request_error(last_err)}"
-        ) from err_v6
-    finally:
-        urllib3_connection.allowed_gai_family = original_allowed
 
 
 def _build_url(provider: str) -> str:
@@ -98,8 +67,7 @@ def _fetch_address_data(
     if suffix:
         data["HouseLetter"] = suffix
 
-    response = _post_ipv4_then_ipv6(
-        session,
+    response = session.post(
         url=f"{url}/api/FetchAdress",
         timeout=timeout,
         data=data,
@@ -129,8 +97,7 @@ def _fetch_waste_data_raw_temp(
         "uniqueAddressID": unique_id,
     }
 
-    response = _post_ipv4_then_ipv6(
-        session,
+    response = session.post(
         url=f"{url}/api/GetCalendar",
         timeout=timeout,
         data=data,

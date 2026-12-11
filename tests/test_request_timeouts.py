@@ -17,8 +17,6 @@ import re
 import pytest
 import requests
 
-from custom_components.afvalwijzer.collector import ximmio
-
 from .fakes import FakeResponse
 from .test_request_error_logging import COLLECTORS
 
@@ -61,20 +59,6 @@ def test_every_request_in_the_source_has_a_timeout(path):
             problems.append(f"line {call.lineno}: timeout=None")
 
     assert not problems, f"{path.name}: {problems}"
-
-
-def test_the_ximmio_helper_forwards_the_timeout_of_its_callers():
-    """The IPv4/IPv6 retry passes **kwargs on, so every caller must give a timeout."""
-    tree = ast.parse(Path(ximmio.__file__).read_text())
-    callers = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and getattr(node.func, "id", "") == "_post_ipv4_then_ipv6"
-    ]
-
-    assert len(callers) == 2
-    assert all(_timeout_of(call) is not None for call in callers)
 
 
 def _public_functions():
