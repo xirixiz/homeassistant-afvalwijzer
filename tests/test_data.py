@@ -13,7 +13,7 @@ TEST_ADDRESSES = [
     #{"provider": "acv", "postal_code": "6713CG", "house_number": "11"},
     #{"provider": "acv", "postal_code": "6871CN", "house_number": "51"},
     #{"provider": "afval3xbeter", "postal_code": "4874AA", "house_number": "42"},
-    #{"provider": "afvalinfolijn", "postal_code": "1791EP", "house_number": "33"},
+    #{"provider": "afvalinfolijn", "postal_code": "1791AA", "house_number": "1"},
     #{"provider": "afvalinfolijn", "postal_code": "5855CA", "house_number": "19"},
     #{"provider": "afvalinfolijn", "postal_code": "6596AK", "house_number": "1"},
     #{"provider": "afvalinzicht", "postal_code": "4902AA", "house_number": "5"},
