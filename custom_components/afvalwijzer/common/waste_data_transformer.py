@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from homeassistant.util import dt as dt_util
 
 from ..common.day_sensor_data import DaySensorData
+from ..common.duo_containers import merge_duo_containers, safe_parse_duo_containers
 from ..common.next_sensor_data import NextSensorData
 
 
@@ -17,6 +18,7 @@ class WasteDataTransformer:
         exclude_pickup_today,
         exclude_list,
         default_label,
+        duo_containers="",
     ):
         """Initialize the waste data transformer.
 
@@ -30,12 +32,15 @@ class WasteDataTransformer:
             for item in waste_data_raw
             if item["type"].strip().lower() != "ignore"
         ]
-        parsed_data.sort(key=lambda item: item["date"])
-        self.waste_data_raw = parsed_data
-        self.exclude_pickup_today = exclude_pickup_today
         self.exclude_set = {
             x.strip() for x in exclude_list.strip().lower().split(",") if x.strip()
         }
+        parsed_data = merge_duo_containers(
+            parsed_data, safe_parse_duo_containers(duo_containers), self.exclude_set
+        )
+        parsed_data.sort(key=lambda item: item["date"])
+        self.waste_data_raw = parsed_data
+        self.exclude_pickup_today = exclude_pickup_today
         self.default_label = default_label
 
         now = dt_util.now()

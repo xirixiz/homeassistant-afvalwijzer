@@ -384,6 +384,27 @@ config_flow.py
 After completing the config flow, the integration will dynamically create sensors for waste collection dates based on
 your chosen provider.
 
+### Duo containers
+
+Some providers (for example Tilburg, Goirle and BAR through `burgerportaal`) have containers that hold two waste types
+that are collected on the same day, such as residual waste + GFT. By default the integration creates one sensor per
+waste type, so a duo container gets two sensors with the same date.
+
+To get one sensor per container, set **Duo containers** under the integration's **Configure** options, as
+`name:type1+type2`, separated by commas:
+
+```
+Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd
+```
+
+- The waste types are the ones the integration creates sensors for, so check the sensor names of your address first.
+  For Tilburg these are `rest`, `gfte`, `papier` and `pmd`.
+- Each container gets one sensor, dated to the next pickup of either of its two types, with a `waste_types` attribute
+  listing the two types. The two original sensors are no longer created.
+- The `today`, `tomorrow`, `day_after_tomorrow` and `next_type` sensors and the calendar show the container name.
+  The container is known as the lowercase name in the `exclude_list`.
+- A waste type can be part of one container only. Leave the option empty to turn it off.
+
 ---
 
 ##### CUSTOM COMPONENT USAGE
