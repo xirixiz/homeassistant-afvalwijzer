@@ -329,3 +329,10 @@ async def test_options_flow_duo_containers_default_to_empty(hass):
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
 
     assert result["data"][CONF_DUO_CONTAINERS] == ""
+
+
+def test_empty_entries_between_commas_are_skipped():
+    """A trailing or doubled comma does not make the value invalid."""
+    containers = parse_duo_containers("Duo:rest+gfte,, ,")
+
+    assert [c.name for c in containers] == ["Duo"]
