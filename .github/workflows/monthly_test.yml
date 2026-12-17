@@ -60,4 +60,4 @@ jobs:
       - name: Enable all addresses
         run: sed -i 's/#{"provider"/{"provider"/g' tests/test_data.py
       - name: Check municipality coverage
-        run: scripts/check-municipality-coverage 2>&1 | tee $GITHUB_STEP_SUMMARY
+        run: scripts/check-municipality-coverage --show-duplicates 2>&1 | tee $GITHUB_STEP_SUMMARY
