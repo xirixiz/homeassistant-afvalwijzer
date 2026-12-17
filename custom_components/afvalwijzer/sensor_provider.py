@@ -12,6 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util, slugify
 
+from .common.duo_containers import safe_parse_duo_containers
 from .common.sensor_utils import (
     address_key,
     as_utc_aware,
@@ -29,6 +30,7 @@ from .const.const import (
     ATTR_LAST_UPDATE,
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DUO_CONTAINERS,
     CONF_EXCLUDE_PICKUP_TODAY,
     CONF_INCLUDE_TODAY,
     CONF_SHOW_FULL_TIMESTAMP,
@@ -75,6 +77,15 @@ class ProviderSensor(CoordinatorEntity, SensorEntity):
 
         self._attr_has_entity_name = True
         self._attr_translation_key = normalize_waste_type_key(waste_type)
+
+        # A duo container is named after the container, not translated, and lists
+        # the waste types it holds.
+        self._duo_types: list[str] | None = None
+        for duo in safe_parse_duo_containers(config.get(CONF_DUO_CONTAINERS)):
+            if duo.key == waste_type:
+                self._duo_types = list(duo.types)
+                self._attr_translation_key = None
+                self._attr_name = duo.name
 
         addr = address_key(config)
         self.entity_id = f"sensor.{slugify(SENSOR_PREFIX + addr + '_' + waste_type)}"
@@ -165,6 +176,9 @@ class ProviderSensor(CoordinatorEntity, SensorEntity):
             base_attrs["notifications"] = notifications
             base_attrs["count"] = len(notifications)
             return base_attrs
+
+        if self._duo_types is not None:
+            base_attrs["waste_types"] = self._duo_types
 
         base_attrs.update(
             {

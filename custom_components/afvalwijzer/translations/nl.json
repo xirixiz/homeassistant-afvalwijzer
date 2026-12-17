@@ -51,12 +51,19 @@
           "show_full_timestamp": "Volledige datum en tijd tonen",
           "include_today": "Ophalen van vandaag meenemen",
           "default_label": "Standaard label wanneer geen data bekend is",
+          "duo_containers": "Duo-containers",
           "exclude_list": "Afvaltypes uitsluiten",
           "enable_calendar": "Kalender inschakelen",
           "separate_calendars": "Maak een aparte kalender per afvaltype",
           "calendar_show_collector": "Toon de naam van de ophaaldienst in kalenderafspraken"
+        },
+        "data_description": {
+          "duo_containers": "Containers met twee afvaltypes, als naam:type1+type2, gescheiden door komma's. Voorbeeld: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leeg laten om uit te zetten."
         }
       }
+    },
+    "error": {
+      "invalid_duo_containers": "Ongeldige duo-containers. Gebruik naam:type1+type2, gescheiden door komma's, waarbij elk afvaltype één keer voorkomt."
     }
   },
   "entity": {

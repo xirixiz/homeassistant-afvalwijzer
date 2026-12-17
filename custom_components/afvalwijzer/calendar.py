@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util, slugify
 
+from .common.duo_containers import safe_parse_duo_containers
 from .common.sensor_utils import (
     address_key,
     build_device_info,
@@ -21,6 +22,7 @@ from .common.sensor_utils import (
 from .const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
+    CONF_DUO_CONTAINERS,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_SEPARATE_CALENDARS,
@@ -43,9 +45,11 @@ _LEGACY_UNIQUE_ID = "afvalwijzer_calendar_filtered"
 _ABBREVIATIONS = {"gft", "pmd", "kca"}
 
 
-def _display_type(waste_type: str) -> str:
+def _display_type(waste_type: str, duo_names: dict[str, str] | None = None) -> str:
     """Return a human-friendly display name for a waste type."""
     name = waste_type.strip()
+    if duo_names and name.lower() in duo_names:
+        return duo_names[name.lower()]
     if name.lower() in _ABBREVIATIONS:
         return name.upper()
     return name.capitalize()
@@ -53,7 +57,11 @@ def _display_type(waste_type: str) -> str:
 
 def _summary(config, waste_types) -> str:
     """Build an event summary, prefixed with the collector name unless disabled."""
-    text = ", ".join(_display_type(wt) for wt in waste_types)
+    duo_names = {
+        d.key: d.name
+        for d in safe_parse_duo_containers(config.get(CONF_DUO_CONTAINERS))
+    }
+    text = ", ".join(_display_type(wt, duo_names) for wt in waste_types)
     if not bool(
         config.get(CONF_CALENDAR_SHOW_COLLECTOR, DEFAULT_CALENDAR_SHOW_COLLECTOR)
     ):
