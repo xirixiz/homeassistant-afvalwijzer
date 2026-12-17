@@ -235,7 +235,7 @@ TEST_ADDRESSES = [
     #{"provider": "omrin", "postal_code": "8431ZB", "house_number": "19"},
     #{"provider": "omrin", "postal_code": "8447EK", "house_number": "29"},
     #{"provider": "omrin", "postal_code": "8471LE", "house_number": "6"},
-    #{"provider": "omrin", "postal_code": "8851ER", "house_number": "5"},
+    #{"provider": "omrin", "postal_code": "8851ER", "house_number": "3"},
     #{"provider": "omrin", "postal_code": "8862BK", "house_number": "104"},
     #{"provider": "omrin", "postal_code": "8882HC", "house_number": "4"},
     #{"provider": "omrin", "postal_code": "8923CZ", "house_number": "8"},
