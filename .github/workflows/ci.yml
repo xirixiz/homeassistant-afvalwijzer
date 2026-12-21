@@ -91,7 +91,14 @@ jobs:
             requirements.txt
             requirements_test.txt
       - run: python3 -m pip install --upgrade pip
-      - run: python3 -m pip install -r requirements.txt -r requirements_test.txt
+      - run: python3 -m pip install -r requirements.txt
+      # pip ignores Home Assistant's package_constraints.txt, so transitive deps
+      # (e.g. habluetooth) can drift past what pytest-homeassistant supports.
+      # Re-resolve with HA's own constraints to keep them compatible.
+      - name: Install test dependencies with Home Assistant constraints
+        run: |
+          HA_CONSTRAINTS="$(python3 -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          python3 -m pip install -r requirements.txt -r requirements_test.txt -c "$HA_CONSTRAINTS"
       - run: scripts/coverage
       - name: Coverage summary
         if: ${{ !cancelled() }}
