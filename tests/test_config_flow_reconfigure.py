@@ -160,3 +160,37 @@ def test_reconfigure_form_asks_for_the_street_name_only_for_recycleapp():
     assert CONF_STREET_NAME not in {str(key) for key in other.schema}
     default = next(k for k in recycleapp.schema if str(k) == CONF_STREET_NAME).default()
     assert default == "Teststraat"
+
+
+async def test_reconfigure_clears_optional_fields(hass):
+    """The frontend leaves cleared fields out; their old value must not come back."""
+    entry = _entry(unique_id="mijnafvalwijzer:1234AB:1:A")
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_SUFFIX: "A", CONF_FRIENDLY_NAME: "Home"}
+    )
+
+    result = await entry.start_reconfigure_flow(hass)
+    suggested = {
+        str(marker): marker.description["suggested_value"]
+        for marker in result["data_schema"].schema
+        if marker.description
+    }
+    assert suggested[CONF_SUFFIX] == "A"
+    assert suggested[CONF_FRIENDLY_NAME] == "Home"
+
+    with patch.object(
+        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+    ):
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_COLLECTOR: "mijnafvalwijzer",
+                CONF_POSTAL_CODE: "1234AB",
+                CONF_HOUSE_NUMBER: "1",
+            },
+        )
+
+    assert entry.data[CONF_SUFFIX] == ""
+    assert entry.data[CONF_FRIENDLY_NAME] == ""
+    assert entry.unique_id == "mijnafvalwijzer:1234AB:1"

@@ -6,11 +6,14 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.afvalwijzer.const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
+    CONF_DEFAULT_LABEL,
     CONF_ENABLE_CALENDAR,
+    CONF_EXCLUDE_LIST,
     CONF_HOUSE_NUMBER,
     CONF_POSTAL_CODE,
     CONF_SUFFIX,
     DEFAULT_CALENDAR_SHOW_COLLECTOR,
+    DEFAULT_DEFAULT_LABEL,
     DEFAULT_ENABLE_CALENDAR,
     DOMAIN,
 )
@@ -83,3 +86,46 @@ async def test_options_flow_persists_calendar_show_collector_toggle(hass):
 
     assert result["type"] == "create_entry"
     assert entry.options[CONF_CALENDAR_SHOW_COLLECTOR] is False
+
+
+def _suggested(result):
+    return {
+        str(marker): marker.description["suggested_value"]
+        for marker in result["data_schema"].schema
+        if marker.description
+    }
+
+
+async def test_options_flow_clears_text_fields(hass):
+    """The frontend leaves cleared fields out; their old value must not come back."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_EXCLUDE_LIST: "gft", CONF_DEFAULT_LABEL: "none"}
+    )
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = _suggested(result)
+    assert suggested[CONF_EXCLUDE_LIST] == "gft"
+    assert suggested[CONF_DEFAULT_LABEL] == "none"
+
+    await hass.config_entries.options.async_configure(result["flow_id"], user_input={})
+
+    assert entry.options[CONF_EXCLUDE_LIST] == ""
+    assert entry.options[CONF_DEFAULT_LABEL] == DEFAULT_DEFAULT_LABEL
+
+
+async def test_options_flow_error_keeps_the_submitted_values(hass):
+    """After an error the form shows the input, including a cleared field."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={CONF_EXCLUDE_LIST: "gft"})
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_DEFAULT_LABEL: "2027-01-01"}
+    )
+
+    assert result["errors"] == {"base": "invalid_default_label_date"}
+    assert _suggested(result)[CONF_EXCLUDE_LIST] == ""
+    assert _suggested(result)[CONF_DEFAULT_LABEL] == "2027-01-01"
