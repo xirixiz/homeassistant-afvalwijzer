@@ -176,3 +176,28 @@ def test_select_bag_id_unknown_suffix_returns_none():
 def test_select_bag_id_without_suffix_returns_first():
     """Without a suffix the first address is used."""
     assert opzet._select_bag_id(SAVER_ADDRESSES, "") == "bag-no-letter"
+
+
+SPLIT_ADDRESSES = [
+    {"huisletter": "", "huisnummerToevoeging": "", "bagId": "bag-1"},
+    {"huisletter": "A", "huisnummerToevoeging": "12", "bagId": "bag-1a-12"},
+    {"huisletter": "a", "huisnummerToevoeging": None, "bagId": "bag-1a"},
+    {"huisletter": "B", "huisnummerToevoeging": "3", "bagId": "bag-1b-3"},
+]
+
+
+@pytest.mark.parametrize(
+    ("suffix", "bag_id"),
+    [
+        ("A12", "bag-1a-12"),
+        ("a-12", "bag-1a-12"),
+        ("A 12", "bag-1a-12"),
+        ("A", "bag-1a"),  # the exact address, not the first one with letter A
+        ("B", "bag-1b-3"),
+        ("A13", None),
+        ("-", None),
+    ],
+)
+def test_select_bag_id_combines_letter_and_addition(suffix, bag_id):
+    """The API splits a suffix like A12 into a letter and an addition."""
+    assert opzet._select_bag_id(SPLIT_ADDRESSES, suffix) == bag_id

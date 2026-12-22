@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 import logging
+import re
 from typing import Any
 
 import requests
@@ -46,6 +47,10 @@ def _fetch_address_list(
     return data or []
 
 
+def _strip_separators(value: str) -> str:
+    return re.sub(r"[\W_]", "", value)
+
+
 def _select_bag_id(
     response_address: list[dict[str, Any]],
     suffix: str,
@@ -53,20 +58,35 @@ def _select_bag_id(
     if not response_address:
         return None
 
-    # If multiple and suffix, match huisletter or huisnummerToevoeging.
     # Compare case-insensitively: some APIs (e.g. Saver) return the
     # huisletter in lowercase while the configured suffix is uppercased.
     suffix = (suffix or "").strip().upper()
-    if len(response_address) > 1 and suffix:
-        for item in response_address:
-            if (
-                str(item.get("huisletter") or "").strip().upper() == suffix
-                or str(item.get("huisnummerToevoeging") or "").strip().upper() == suffix
-            ):
-                return item.get("bagId")
-        return None
+    if len(response_address) == 1 or not suffix:
+        return response_address[0].get("bagId")
 
-    return response_address[0].get("bagId")
+    # The API splits a suffix like A12 into huisletter A and huisnummerToevoeging 12.
+    addresses = [
+        (
+            str(item.get("huisletter") or "").strip().upper(),
+            str(item.get("huisnummerToevoeging") or "").strip().upper(),
+            item.get("bagId"),
+        )
+        for item in response_address
+    ]
+
+    # The whole suffix goes first, so A prefers 1A over 1A-12.
+    for letter, addition, bag_id in addresses:
+        if letter + addition == suffix:
+            return bag_id
+    for letter, addition, bag_id in addresses:
+        if suffix in (letter, addition):
+            return bag_id
+    # Last, ignore separators: A-12 and "A 12" are A12.
+    plain_suffix = _strip_separators(suffix)
+    for letter, addition, bag_id in addresses:
+        if plain_suffix and _strip_separators(letter + addition) == plain_suffix:
+            return bag_id
+    return None
 
 
 def _get_bag_id(
