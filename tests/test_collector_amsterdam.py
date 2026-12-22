@@ -40,7 +40,7 @@ def test_monthly_frequency_variants(frequency):
 
 def test_monthly_collection_excludes_yesterday():
     """Drop the monthly pickup once its collection day has passed."""
-    dates = amsterdam._generate_first_weekday_dates_for_year(2, datetime(2026, 11, 4))
+    dates = amsterdam._generate_monthly_dates_for_year(2, datetime(2026, 11, 4))
 
     assert dates[0] == datetime(2026, 12, 1)
     assert len(dates) == 12
@@ -49,9 +49,7 @@ def test_monthly_collection_excludes_yesterday():
 @pytest.mark.parametrize("weekday", range(1, 8))
 def test_monthly_collection_weekdays_and_year_rollover(weekday):
     """Generate the first matching weekday across the December/January boundary."""
-    dates = amsterdam._generate_first_weekday_dates_for_year(
-        weekday, datetime(2026, 12, 1)
-    )
+    dates = amsterdam._generate_monthly_dates_for_year(weekday, datetime(2026, 12, 1))
 
     assert len(dates) == 13
     assert (dates[0].year, dates[0].month) == (2026, 12)
@@ -111,11 +109,11 @@ def test_parse_date_unknown_format_is_logged(caplog):
     assert "Unable to process date: woensdag" in caplog.text
 
 
-def test_date_in_future_keeps_only_later_days():
-    """Today itself is not "in the future" for explicit dates."""
+def test_date_in_future_keeps_today_for_the_whole_day():
+    """Today's pickup stays visible, only earlier days are dropped."""
     dates = [TODAY - timedelta(days=1), TODAY, TODAY + timedelta(days=1)]
 
-    assert amsterdam._date_in_future(dates, TODAY) == [TODAY + timedelta(days=1)]
+    assert amsterdam._date_in_future(dates, TODAY.replace(hour=23)) == dates[1:]
 
 
 # --- weekday and week parity -------------------------------------------------------
@@ -230,6 +228,70 @@ def test_odd_and_even_week_examples():
 
 
 # --- collection days and explicit dates --------------------------------------------
+
+
+@pytest.mark.parametrize("parity", ["even", "oneven"])
+def test_parity_wording_variants(parity):
+    """The words around "even" or "oneven" make no difference."""
+    expected = amsterdam._process_collection_dates(
+        _item("woensdag", f"{parity} weken"), TODAY
+    )
+
+    for frequency in (f"op de {parity} weken", f"{parity.title()} weken"):
+        assert (
+            amsterdam._process_collection_dates(_item("woensdag", frequency), TODAY)
+            == expected
+        )
+
+
+@pytest.mark.parametrize(
+    ("frequency", "expected"),
+    [
+        ("2e van de maand", ["2027-03-10", "2027-04-14"]),
+        ("3e van de maand", ["2027-03-17", "2027-04-21"]),
+        ("5e van de maand", ["2027-03-31", "2027-06-30"]),  # not in every month
+    ],
+)
+def test_nth_weekday_of_the_month(frequency, expected):
+    """The nth Wednesday of each month, skipping months without one."""
+    dates = amsterdam._process_collection_dates(_item("woensdag", frequency), TODAY)
+
+    assert [d.strftime("%Y-%m-%d") for d in dates[:2]] == expected
+
+
+def test_two_weekdays_of_the_month():
+    """A frequency can name more than one week of the month."""
+    dates = amsterdam._process_collection_dates(
+        _item("woensdag", "1e en 3e van de maand"), TODAY
+    )
+
+    assert {(d.day - 1) // 7 + 1 for d in dates} == {1, 3}
+
+
+def test_every_four_weeks_uses_the_dates_in_the_remark():
+    """The API lists the dates of "om de 4 weken" in the remark."""
+    item = {
+        **_item("vrijdag", "om de 4 weken"),
+        "afvalwijzerAfvalkalenderOpmerking": "Vrijdag, 5-2 / 5-3 / 2-4 / 30-4",
+    }
+
+    assert amsterdam._process_collection_dates(item, TODAY) == [
+        datetime(2027, 3, 5),
+        datetime(2027, 4, 2),
+        datetime(2027, 4, 30),
+    ]
+
+
+@pytest.mark.parametrize("remark", [None, "Zie amsterdam.nl/pagina-12-3-x"])
+def test_every_four_weeks_without_dates_is_reported(remark, caplog):
+    """Without listed dates there is nothing to show, rather than a guess."""
+    item = {
+        **_item("vrijdag", "om de 4 weken"),
+        "afvalwijzerAfvalkalenderOpmerking": remark,
+    }
+
+    assert amsterdam._process_collection_dates(item, TODAY) == []
+    assert "No collection dates found for frequency: om de 4 weken" in caplog.text
 
 
 def test_without_a_frequency_the_item_is_collected_weekly():
