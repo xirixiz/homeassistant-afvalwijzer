@@ -71,13 +71,31 @@ def get_waste_data_raw(
         _LOGGER.error("iCalendar request error (%s)", detail)
         raise ValueError(f"iCalendar request failed ({detail})") from err
 
+    # Also fetch next year, so the schedule does not run dry at the end of the
+    # year. Next year's calendar may not be published yet, so failures are ignored.
+    next_url = _build_url(provider, year + 1, postal_code, house_number, suffix)
+    try:
+        next_year_raw = _fetch_waste_data_raw(
+            session,
+            next_url,
+            timeout=timeout,
+            verify=verify,
+        )
+        waste_data_raw_temp = f"{waste_data_raw_temp}\n{next_year_raw}".strip()
+    except requests.exceptions.RequestException as err:
+        _LOGGER.debug(
+            "iCalendar: no data for %s (%s)", year + 1, describe_request_error(err)
+        )
+
     if not waste_data_raw_temp:
         _LOGGER.error("No waste data found!")
         return []
 
     try:
         waste_data_raw = parse_ical_waste_data(waste_data_raw_temp, postal_code)
-        return waste_data_raw
+        # Edam-Volendam ignores the year and answers both requests alike.
+        unique = {(item["type"], item["date"]): item for item in waste_data_raw}
+        return list(unique.values())
     except (ValueError, KeyError) as err:
         # ValueError can occur on datetime parsing if upstream format changes
         _LOGGER.error("iCalendar invalid and/or no data received")
