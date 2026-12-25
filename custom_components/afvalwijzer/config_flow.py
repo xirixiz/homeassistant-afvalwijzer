@@ -12,10 +12,12 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 
+from .common.duo_containers import parse_duo_containers
 from .const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DUO_CONTAINERS,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
@@ -29,6 +31,7 @@ from .const.const import (
     CONF_SUFFIX,
     DEFAULT_CALENDAR_SHOW_COLLECTOR,
     DEFAULT_DEFAULT_LABEL,
+    DEFAULT_DUO_CONTAINERS,
     DEFAULT_ENABLE_CALENDAR,
     DEFAULT_EXCLUDE_LIST,
     DEFAULT_INCLUDE_TODAY,
@@ -338,6 +341,11 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
             except ValueError:
                 pass
 
+            try:
+                parse_duo_containers(user_input.get(CONF_DUO_CONTAINERS))
+            except ValueError:
+                errors[CONF_DUO_CONTAINERS] = "invalid_duo_containers"
+
             if not errors:
                 cleaned = _clean_options_input(user_input)
                 result = self.async_create_entry(title="", data=cleaned)
@@ -365,6 +373,10 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(
                     CONF_EXCLUDE_LIST,
                     default=current.get(CONF_EXCLUDE_LIST, DEFAULT_EXCLUDE_LIST),
+                ): cv.string,
+                vol.Optional(
+                    CONF_DUO_CONTAINERS,
+                    default=current.get(CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS),
                 ): cv.string,
                 vol.Optional(
                     CONF_ENABLE_CALENDAR,
@@ -410,6 +422,10 @@ def _clean_options_input(options_input: dict[str, Any]) -> dict[str, Any]:
 
     exclude_list_raw = str(cleaned.get(CONF_EXCLUDE_LIST, DEFAULT_EXCLUDE_LIST))
     cleaned[CONF_EXCLUDE_LIST] = exclude_list_raw.lower()
+
+    cleaned[CONF_DUO_CONTAINERS] = str(
+        cleaned.get(CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS) or ""
+    ).strip()
 
     default_label_raw = str(cleaned.get(CONF_DEFAULT_LABEL, DEFAULT_DEFAULT_LABEL))
     cleaned[CONF_DEFAULT_LABEL] = default_label_raw.strip() or DEFAULT_DEFAULT_LABEL

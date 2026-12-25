@@ -169,6 +169,7 @@ CONF_EXCLUDE_PICKUP_TODAY = "exclude_pickup_today"
 CONF_DEFAULT_LABEL = "default_label"
 CONF_EXCLUDE_LIST = "exclude_list"
 CONF_INCLUDE_TODAY = "include_today"
+CONF_DUO_CONTAINERS = "duo_containers"
 CONF_SHOW_FULL_TIMESTAMP = "show_full_timestamp"
 CONF_ENABLE_CALENDAR = "enable_calendar"
 CONF_SEPARATE_CALENDARS = "separate_calendars"
@@ -181,6 +182,7 @@ DEFAULT_SEPARATE_CALENDARS = False
 DEFAULT_CALENDAR_SHOW_COLLECTOR = True
 DEFAULT_DEFAULT_LABEL = "geen"
 DEFAULT_EXCLUDE_LIST = ""
+DEFAULT_DUO_CONTAINERS = ""
 
 SENSOR_PREFIX = "afvalwijzer_"
 SENSOR_ICON = "mdi:recycle"

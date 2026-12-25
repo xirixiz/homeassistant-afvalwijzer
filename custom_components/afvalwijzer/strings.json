@@ -51,12 +51,19 @@
           "show_full_timestamp": "Show full timestamp",
           "include_today": "Include today's pickup",
           "default_label": "Default label when no data is available",
+          "duo_containers": "Duo containers",
           "exclude_list": "Waste type exclude list",
           "enable_calendar": "Enable calendar",
           "separate_calendars": "Create a separate calendar per waste type",
           "calendar_show_collector": "Show collector name in calendar events"
+        },
+        "data_description": {
+          "duo_containers": "Containers holding two waste types, as name:type1+type2, comma separated. Example: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leave empty to turn off."
         }
       }
+    },
+    "error": {
+      "invalid_duo_containers": "Invalid duo containers. Use name:type1+type2, comma separated, with every waste type used once."
     }
   },
   "entity": {
