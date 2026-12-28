@@ -1,4 +1,4 @@
-homeassistant==2026.12.2
+homeassistant==2026.12.3
 pre-commit==4.7.0
 requests
 ruff==0.17.8
