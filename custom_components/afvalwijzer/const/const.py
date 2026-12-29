@@ -79,6 +79,7 @@ SENSOR_COLLECTORS_OPZET = {
     "afvalstoffendienst": "https://afvalstoffendienst.nl",
     "afvalstoffendienstkalender": "https://afvalstoffendienst.nl",
     "berkelland": "https://afvalkalender.gemeenteberkelland.nl",
+    "best": "https://afvalkalender.gemeentebest.nl",
     "cranendonck": "https://afvalkalender.cranendonck.nl",
     "cyclus": "https://cyclusnv.nl",
     "dar": "https://afvalkalender.dar.nl",
