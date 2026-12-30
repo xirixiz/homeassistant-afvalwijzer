@@ -11,11 +11,17 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DIFTAR_CODE,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
@@ -61,6 +67,8 @@ _POSTAL_CODE_NL_RE = re.compile(r"^\d{4}\s?[A-Za-z]{2}$")
 
 _RECONFIGURE_STEP_ID = "reconfigure"
 
+_DIFTAR_CODE_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
 ALL_COLLECTORS = sorted(
     {
         *SENSOR_COLLECTORS_MIJNAFVALWIJZER,
@@ -99,6 +107,9 @@ def _address_schema_for(collector: str | None) -> vol.Schema:
     if collector in SENSOR_COLLECTORS_RECYCLEAPP:
         schema_dict[vol.Required(CONF_STREET_NAME)] = cv.string
 
+    if collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER:
+        schema_dict[vol.Optional(CONF_DIFTAR_CODE)] = _DIFTAR_CODE_SELECTOR
+
     schema_dict[vol.Optional(CONF_FRIENDLY_NAME, default="")] = cv.string
 
     return vol.Schema(schema_dict)
@@ -125,6 +136,10 @@ def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
         schema_dict[
             vol.Required(CONF_STREET_NAME, default=current.get(CONF_STREET_NAME, ""))
         ] = cv.string
+
+    if collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER:
+        # No default: the frontend leaves out a cleared field, which removes the code.
+        schema_dict[vol.Optional(CONF_DIFTAR_CODE)] = _DIFTAR_CODE_SELECTOR
 
     schema_dict[
         vol.Optional(CONF_FRIENDLY_NAME, default=current.get(CONF_FRIENDLY_NAME, ""))
@@ -400,6 +415,14 @@ def _clean_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
 
     street_name_raw = str(cleaned.get(CONF_STREET_NAME, ""))
     cleaned[CONF_STREET_NAME] = street_name_raw.strip()
+
+    # Only store a code that is used: not an empty one, nor after switching collector.
+    diftar_code = str(cleaned.pop(CONF_DIFTAR_CODE, None) or "").strip()
+    collector = cleaned.get(CONF_COLLECTOR)
+    if diftar_code and (
+        collector is None or collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER
+    ):
+        cleaned[CONF_DIFTAR_CODE] = diftar_code
 
     return cleaned
 

@@ -16,7 +16,11 @@
           "house_number": "House number",
           "suffix": "House number suffix",
           "street_name": "Street name",
-          "friendly_name": "Friendly name (optional)"
+          "friendly_name": "Friendly name (optional)",
+          "diftar_code": "Diftar code (optional)"
+        },
+        "data_description": {
+          "diftar_code": "Only for municipalities with diftar: the access code you use on the Diftar page of mijnafvalwijzer.nl. Adds a sensor with the number of residual waste collections this year."
         }
       },
       "reconfigure": {
@@ -28,7 +32,11 @@
           "house_number": "House number",
           "suffix": "House number suffix",
           "street_name": "Street name",
-          "friendly_name": "Friendly name (optional)"
+          "friendly_name": "Friendly name (optional)",
+          "diftar_code": "Diftar code (optional)"
+        },
+        "data_description": {
+          "diftar_code": "Only for municipalities with diftar: the access code you use on the Diftar page of mijnafvalwijzer.nl. Adds a sensor with the number of residual waste collections this year."
         }
       }
     },
@@ -135,6 +143,9 @@
       },
       "geen": {
         "name": "None"
+      },
+      "diftar": {
+        "name": "Residual waste collections this year"
       }
     },
     "calendar": {

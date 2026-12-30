@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -11,10 +11,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .collector.diftar import DiftarLoginError, get_diftar_data
 from .collector.main_collector import MainCollector
+from .common.main_functions import describe_request_error
 from .const.const import (
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DIFTAR_CODE,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
     CONF_HOUSE_NUMBER,
@@ -22,6 +25,7 @@ from .const.const import (
     CONF_STREET_NAME,
     CONF_SUFFIX,
     DOMAIN,
+    SENSOR_COLLECTORS_MIJNAFVALWIJZER,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +48,10 @@ RETRY_INTERVALS = (
     timedelta(hours=1),
 )
 
+# Diftar needs a login on the website. Collections change at most once a day, and
+# logging in too often (certainly with a wrong code) might get an address blocked.
+DIFTAR_INTERVAL = timedelta(hours=12)
+
 
 def _build_cache_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the per-entry cache store in .storage."""
@@ -57,6 +65,9 @@ async def async_remove_cache(hass: HomeAssistant, entry_id: str) -> None:
 
 class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching Afvalwijzer data."""
+
+    diftar_data: dict[str, Any] | None = None
+    _diftar_next_fetch: datetime | None = None
 
     def __init__(
         self, hass: HomeAssistant, config: dict[str, Any], entry_id: str
@@ -78,6 +89,14 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.notification_data: list[Any] = []
         self.supports_notifications = MainCollector.provider_supports_notifications(
             config.get(CONF_COLLECTOR)
+        )
+
+    @property
+    def supports_diftar(self) -> bool:
+        """Return True if the collector has diftar data and a code is configured."""
+        return bool(
+            self.config.get(CONF_COLLECTOR) in SENSOR_COLLECTORS_MIJNAFVALWIJZER
+            and self.config.get(CONF_DIFTAR_CODE)
         )
 
     async def async_load_cache(self) -> bool:
@@ -133,6 +152,9 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Fetch data from API."""
         try:
             data = await self.hass.async_add_executor_job(self._fetch_data)
+            await self._async_update_diftar()
+            if self.diftar_data:
+                data["diftar_data"] = self.diftar_data
 
             # Providers answer "no data" / "address not found" with an empty schedule instead
             # of an error. Don't let that replace a schedule we already have.
@@ -165,6 +187,47 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._record_refresh_result(success=False)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
+    async def _async_update_diftar(self) -> None:
+        """Refresh the diftar data when it is due; a failure never raises.
+
+        A rejected code is only tried again after the interval. Any other failure
+        keeps the previous data and is retried on the next refresh.
+        """
+        if not self.supports_diftar:
+            self.diftar_data = None
+            return
+
+        now = dt_util.now()
+        new_year = bool(self.diftar_data) and self.diftar_data["year"] != now.year
+        if (
+            self._diftar_next_fetch is not None
+            and now < self._diftar_next_fetch
+            and not new_year
+        ):
+            return
+
+        try:
+            self.diftar_data = await self.hass.async_add_executor_job(
+                get_diftar_data,
+                self.config.get(CONF_POSTAL_CODE),
+                self.config.get(CONF_HOUSE_NUMBER),
+                self.config.get(CONF_SUFFIX),
+                self.config.get(CONF_DIFTAR_CODE),
+                now.date(),
+            )
+        except DiftarLoginError:
+            _LOGGER.warning(
+                "The diftar code was not accepted by mijnafvalwijzer.nl; "
+                "check it by reconfiguring the integration"
+            )
+            self.diftar_data = None
+        except Exception as err:
+            _LOGGER.warning(
+                "Could not fetch the diftar data (%s)", describe_request_error(err)
+            )
+            return
+        self._diftar_next_fetch = now + DIFTAR_INTERVAL
+
     def _record_refresh_result(self, *, success: bool) -> None:
         """Set the interval until the next refresh: regular, or a backoff after a failure.
 
@@ -190,6 +253,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.waste_data_custom = data.get("waste_data_custom", {})
         self.waste_data_raw = data.get("waste_data_raw", [])
         self.notification_data = data.get("notification_data", [])
+        self.diftar_data = data.get("diftar_data")
 
     def _fetch_data(self) -> dict[str, Any]:
         """Fetch data synchronously."""
