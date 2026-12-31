@@ -179,6 +179,8 @@ def test_format_postal_code(text, expected):
         ("Groene container", "gft"),
         ("  PAPIER  ", "papier"),
         ("Restafval", "restafval"),
+        ("GFT Groente fruit en tuinafval", "gft"),
+        ("PMD Plastic, blik en drankkartons", "pmd"),
         ("Nog onbekend", "nog onbekend"),
     ],
 )

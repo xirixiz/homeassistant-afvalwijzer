@@ -36,6 +36,7 @@ This custom component tries to support as much as possible, but there are some m
 | Avalex                         | ximmio                           |
 | Avri                           | ximmio                           |
 | BAR                            | burgerportaal                    |
+| Best                           | opzet                            |
 | Blink                          | ximmio                           |
 | Borsele                        | icalendar                        |
 | Breda                          | burgerportaal                    |
