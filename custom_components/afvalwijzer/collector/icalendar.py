@@ -81,7 +81,8 @@ def get_waste_data_raw(
             timeout=timeout,
             verify=verify,
         )
-        waste_data_raw_temp = f"{waste_data_raw_temp}\n{next_year_raw}".strip()
+        if next_year_raw:
+            waste_data_raw_temp += f"\n{next_year_raw}"
     except requests.exceptions.RequestException as err:
         _LOGGER.debug(
             "iCalendar: no data for %s (%s)", year + 1, describe_request_error(err)
