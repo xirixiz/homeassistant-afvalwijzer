@@ -72,6 +72,7 @@ This custom component tries to support as much as possible, but there are some m
 | Montfoort                      | opzet                            |
 | Nijkerk                        |                                  |
 | Ôffalkalinder                  | opzet                            |
+| Oisterwijk                     | burgerportaal                    |
 | Omrin                          |                                  |
 | Oostzaan                       | ximmio                           |
 | Oude IJsselstreek              | klikogroep                       |
