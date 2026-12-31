@@ -157,6 +157,20 @@ def test_select_address_id(addresses, suffix, expected):
     assert burgerportaal._select_address_id(addresses, suffix) == expected
 
 
+def test_parse_maps_both_parts_of_an_unmapped_combination():
+    """Tilburg's duo container gives the standard types, not "rest" and "gfte"."""
+    data = [{"collectionDate": "2027-01-06T00:00:00", "fraction": "REST-GFTe"}]
+
+    assert burgerportaal._parse_waste_data_raw(data, "5038EC") == [
+        {"type": "restafval", "date": "2027-01-06"},
+        {"type": "gft", "date": "2027-01-06"},
+    ]
+    # Goirle gets this pickup from Tilburg by mistake; it stays ignored there.
+    assert burgerportaal._parse_waste_data_raw(data, "5053AT") == [
+        {"type": "ignore", "date": "2027-01-06"}
+    ]
+
+
 def test_parse_splits_combined_types_and_sorts_by_date():
     """A fraction that stands for two types gives two pickups."""
     data = [

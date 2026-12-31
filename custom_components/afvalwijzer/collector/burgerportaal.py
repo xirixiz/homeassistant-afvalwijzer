@@ -214,7 +214,13 @@ def _parse_waste_data_raw(
             date_part = collection_dt.split("T", 1)[0]
             waste_date = datetime.strptime(date_part, "%Y-%m-%d").strftime("%Y-%m-%d")
 
-            waste_data_raw.append({"type": waste_type, "date": waste_date})
+            # The parts of an unmapped combination ("REST-GFTe") are labels themselves.
+            waste_data_raw.append(
+                {
+                    "type": waste_type_rename(waste_type, postal_code),
+                    "date": waste_date,
+                }
+            )
 
     # Preserve original behavior: sorted by date
     return sorted(waste_data_raw, key=lambda d: d["date"])
