@@ -156,5 +156,48 @@
         "name": "{type} Calendar"
       }
     }
+  },
+  "issues": {
+    "provider_split": {
+      "title": "Waste provider {provider} was split up",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Choose the new waste provider",
+            "description": "The waste provider `{provider}` was split up: each municipality now has its own. Choose the municipality for {address}. Your sensors and their history are kept.",
+            "data": {
+              "provider": "Municipality"
+            }
+          }
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
+      }
+    },
+    "unknown_address": {
+      "title": "{provider} has no data for your address",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Choose the new waste provider",
+            "description": "`{provider}` has no collection schedule for {address}. Your municipality has probably switched to another waste provider. Choose the new one; if it is known, it is already filled in. The address is checked first, and your sensors and their history are kept.\n\nIs your provider not listed? Then it may not be supported yet. Is the address wrong? Then close this and reconfigure the integration.",
+            "data": {
+              "provider": "Waste provider"
+            }
+          }
+        },
+        "error": {
+          "no_schedule": "This provider has no collection schedule for your address, or can't be reached right now."
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
+      }
+    }
   }
 }

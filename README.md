@@ -21,6 +21,8 @@ This custom component tries to support as much as possible, but there are some m
 
 ## Supported waste collectors
 
+Not sure which provider to pick? Look up your municipality in [MUNICIPALITIES.md](MUNICIPALITIES.md).
+
 | Provider                       | Remark / source                  |
 | -------------------------------| -------------------------------- |
 | ACV                            | ximmio                           |
@@ -36,6 +38,7 @@ This custom component tries to support as much as possible, but there are some m
 | Avalex                         | ximmio                           |
 | Avri                           | ximmio                           |
 | BAR                            | burgerportaal                    |
+| Best                           | opzet                            |
 | Blink                          | ximmio                           |
 | Borsele                        | icalendar                        |
 | Breda                          | burgerportaal                    |
@@ -64,7 +67,7 @@ This custom component tries to support as much as possible, but there are some m
 | Maassluis                      | klikogroep                       |
 | Meerlanden                     | ximmio                           |
 | Meppel                         |                                  |
-| Middelburg-Vlissingen          | opzet                            |
+| Middelburg                     | opzet                            |
 | Mijn Afvalwijzer               |                                  |
 | Mijnafvalzaken                 | opzet                            |
 | Moerdijk                       | burgerportaal                    |
@@ -72,6 +75,7 @@ This custom component tries to support as much as possible, but there are some m
 | Montfoort                      | opzet                            |
 | Nijkerk                        |                                  |
 | Ôffalkalinder                  | opzet                            |
+| Oisterwijk                     | burgerportaal                    |
 | Omrin                          |                                  |
 | Oostzaan                       | ximmio                           |
 | Oude IJsselstreek              | klikogroep                       |
@@ -97,6 +101,7 @@ This custom component tries to support as much as possible, but there are some m
 | Utrecht                        | burgerportaal                    |
 | Venlo                          | ximmio                           |
 | Venray                         |                                  |
+| Vlissingen                     | opzet                            |
 | Voorschoten                    | opzet                            |
 | Waalre                         |                                  |
 | Waardlanden                    |                                  |

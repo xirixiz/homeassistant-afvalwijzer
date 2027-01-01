@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -13,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .collector.diftar import DiftarLoginError, get_diftar_data
 from .collector.main_collector import MainCollector
+from .common.errors import UnknownAddressError
 from .common.main_functions import describe_request_error
 from .const.const import (
     CONF_COLLECTOR,
@@ -65,6 +67,9 @@ async def async_remove_cache(hass: HomeAssistant, entry_id: str) -> None:
 
 class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching Afvalwijzer data."""
+
+    # Called with whether the provider knows the address, when its answer tells.
+    on_address_known: Callable[[bool], None] | None = None
 
     diftar_data: dict[str, Any] | None = None
     _diftar_next_fetch: datetime | None = None
@@ -166,6 +171,8 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return self.data
 
             self._apply_data(data)
+            if data.get("waste_data_raw"):
+                self._report_address_known(True)
 
             # Save to cache
             cache_payload = {
@@ -185,6 +192,8 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return data
         except Exception as err:
             self._record_refresh_result(success=False)
+            if isinstance(err, UnknownAddressError):
+                self._report_address_known(False)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
     async def _async_update_diftar(self) -> None:
@@ -242,6 +251,10 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._failed_refreshes += 1
         self.update_interval = min(retry, UPDATE_INTERVAL)
 
+    def _report_address_known(self, known: bool) -> None:
+        if self.on_address_known is not None:
+            self.on_address_known(known)
+
     def _has_schedule(self) -> bool:
         """Return True if a non-empty schedule was fetched or loaded from the cache."""
         return bool(self.data and self.data.get("waste_data_raw"))
@@ -268,6 +281,8 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 exclude_list=self.config.get(CONF_EXCLUDE_LIST),
                 default_label=self.config.get(CONF_DEFAULT_LABEL),
             )
+        except UnknownAddressError:
+            raise
         except Exception as err:
             raise UpdateFailed(f"Collector initialization failed: {err}") from err
 

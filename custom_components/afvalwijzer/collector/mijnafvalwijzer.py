@@ -7,12 +7,14 @@ import logging
 
 import requests
 
+from ..common.errors import UnknownAddressError
 from ..common.main_functions import (
     describe_request_error,
     format_postal_code,
     html_to_text_with_links,
     waste_type_rename,
 )
+from ..common.moved_municipalities import suggest_new_provider
 from ..const.const import SENSOR_COLLECTORS_MIJNAFVALWIJZER
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,6 +54,19 @@ def _fetch_data(
     )
     response.raise_for_status()
     return response.json()
+
+
+def _has_left(response: dict, postal_code: str) -> bool:
+    """Return whether the municipality is not, or no longer, a customer.
+
+    Some municipalities stay known with an empty schedule. That alone isn't enough, as
+    a schedule is also empty in December until the next calendar is published.
+    """
+    if response.get("error") == "No Afvaldata":
+        return True
+    return suggest_new_provider(postal_code) is not None and not any(
+        response.get(key, {}).get("data") for key in ("ophaaldagen", "ophaaldagenNext")
+    )
 
 
 def _parse_waste_data_raw(response: dict, postal_code: str = "") -> list[dict]:
@@ -124,6 +139,9 @@ def get_waste_data_raw(
             timeout=timeout,
             verify=verify,
         )
+
+        if _has_left(response, postal_code):
+            raise UnknownAddressError("MijnAfvalWijzer has no data for this address")
 
         waste_data_raw = _parse_waste_data_raw(response, postal_code)
         return waste_data_raw
