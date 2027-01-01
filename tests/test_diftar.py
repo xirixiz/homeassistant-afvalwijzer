@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 import logging
-from types import SimpleNamespace
+import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -26,18 +26,22 @@ from custom_components.afvalwijzer.const.const import (
     CONF_SUFFIX,
     DOMAIN,
 )
-from custom_components.afvalwijzer.coordinator import (
+from custom_components.afvalwijzer.coordinator_diftar import (
     DIFTAR_INTERVAL,
-    AfvalwijzerDataUpdateCoordinator,
+    DiftarCoordinator,
+    supports_diftar,
 )
+from custom_components.afvalwijzer.repairs import async_create_fix_flow
 from custom_components.afvalwijzer.sensor_diftar import DiftarSensor
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .fakes import FakeResponse, FakeSession
 
 CODE = "s3cret-code"
 TODAY = date(2026, 12, 30)
-GET_DIFTAR = "custom_components.afvalwijzer.coordinator.get_diftar_data"
+GET_DIFTAR = "custom_components.afvalwijzer.coordinator_diftar.get_diftar_data"
 GETTER = "custom_components.afvalwijzer.collector.mijnafvalwijzer.get_waste_data_raw"
 GET_NOTIFICATIONS = (
     "custom_components.afvalwijzer.collector.main_collector"
@@ -164,9 +168,13 @@ def test_a_refused_transactions_request_is_an_error():
 
 
 def _coordinator(hass, config=None):
-    coordinator = AfvalwijzerDataUpdateCoordinator(hass, config or CONFIG, "entry")
-    coordinator._store = SimpleNamespace(async_save=AsyncMock())
-    coordinator._fetch_data = lambda: {"waste_data_raw": [{"type": "gft"}]}
+    return DiftarCoordinator(hass, config or CONFIG, "entry")
+
+
+async def _restarted(hass, config=None):
+    """Return the coordinator as it is after a restart."""
+    coordinator = _coordinator(hass, config)
+    await coordinator.async_load()
     return coordinator
 
 
@@ -180,83 +188,136 @@ async def test_diftar_is_fetched_at_most_once_per_interval(hass, freezer):
         freezer.tick(timedelta(hours=4))
         await coordinator.async_refresh()
         assert fetch.call_count == 1
-        assert coordinator.diftar_data == DATA
+        assert coordinator.data == DATA
+        assert coordinator.update_interval == DIFTAR_INTERVAL - timedelta(hours=4)
 
         freezer.tick(DIFTAR_INTERVAL)
         await coordinator.async_refresh()
         assert fetch.call_count == 2
 
-    saved = coordinator._store.async_save.await_args.args[0]
-    assert saved["data"]["diftar_data"] == DATA
-    assert CODE not in str(saved)
+
+@pytest.mark.parametrize(
+    ("result", "data"),
+    [(DATA, DATA), (DiftarLoginError(), None), (ValueError("unreadable"), None)],
+)
+async def test_a_restart_does_not_log_in_again(hass, freezer, result, data):
+    """The interval also holds across a restart, whatever the last login gave."""
+    freezer.move_to("2026-06-01 08:00:00")
+    with patch(GET_DIFTAR, side_effect=[result]) as fetch:
+        await _coordinator(hass).async_refresh()
+        freezer.tick(timedelta(hours=1))
+        coordinator = await _restarted(hass)
+        assert not coordinator.is_due
+        await coordinator.async_refresh()
+
+    assert fetch.call_count == 1
+    assert coordinator.data == data
+    assert coordinator.update_interval == DIFTAR_INTERVAL - timedelta(hours=1)
+
+
+@pytest.mark.parametrize(
+    "change", [{CONF_DIFTAR_CODE: "new"}, {CONF_HOUSE_NUMBER: "2"}]
+)
+async def test_another_code_or_address_is_tried_at_once(hass, change):
+    """A corrected code doesn't wait, and never shows the count of another address."""
+    with patch(GET_DIFTAR, return_value=DATA):
+        await _coordinator(hass).async_refresh()
+
+    coordinator = await _restarted(hass, {**CONFIG, **change})
+
+    assert coordinator.is_due
+    assert coordinator.data is None
+
+
+async def test_the_code_is_not_stored_with_the_data(hass, hass_storage):
+    """The code is only in the config entry."""
+    with patch(GET_DIFTAR, return_value=DATA):
+        await _coordinator(hass).async_refresh()
+
+    stored = hass_storage["afvalwijzer_entry.diftar"]["data"]
+    assert stored["data"] == DATA
+    assert CODE not in str(stored)
 
 
 async def test_a_new_year_does_not_wait_for_the_interval(hass, freezer):
     """After New Year the count of last year is replaced right away."""
-    freezer.move_to("2026-12-31 20:00:00")
+    evening = dt_util.start_of_local_day(date(2026, 12, 31)) + timedelta(hours=20)
+    freezer.move_to(evening)
     coordinator = _coordinator(hass)
 
     with patch(GET_DIFTAR, side_effect=[DATA, {**DATA, "year": 2027}]) as fetch:
         await coordinator.async_refresh()
-        freezer.move_to("2027-01-01 12:00:00")
-        coordinator._diftar_next_fetch += timedelta(days=1)
+        new_year = dt_util.start_of_local_day(date(2027, 1, 1))
+        wait = new_year - dt_util.now()
+        assert wait < coordinator.update_interval <= wait + timedelta(minutes=10)
+
+        freezer.tick(coordinator.update_interval)
         await coordinator.async_refresh()
 
     assert fetch.call_count == 2
+    assert coordinator.data["year"] == 2027
 
 
-async def test_a_rejected_code_warns_and_is_not_retried_at_once(hass, caplog):
-    """The schedule still updates, and a wrong code doesn't log in every refresh."""
+async def test_a_rejected_code_warns_and_drops_the_count(hass, caplog):
+    """A wrong code doesn't log in at every refresh."""
     coordinator = _coordinator(hass)
-    coordinator.diftar_data = DATA
+    coordinator.data = DATA
 
     with patch(GET_DIFTAR, side_effect=DiftarLoginError) as fetch:
         await coordinator.async_refresh()
         await coordinator.async_refresh()
 
     assert fetch.call_count == 1
-    assert coordinator.last_update_success is True
-    assert coordinator.diftar_data is None
+    assert coordinator.data is None
     assert "diftar code was not accepted" in caplog.text
     assert CODE not in caplog.text
 
 
-async def test_an_outage_keeps_the_data_and_is_retried(hass, freezer, caplog):
-    """A failed request doesn't touch the schedule or the previous count."""
+async def test_an_outage_keeps_the_data_and_waits(hass, freezer, caplog):
+    """A failed request keeps the previous count, and also waits for the interval."""
     freezer.move_to("2026-06-01 08:00:00")
     caplog.set_level(logging.WARNING)
     coordinator = _coordinator(hass)
-    coordinator.diftar_data = DATA
+    coordinator.data = DATA
     error = requests.exceptions.ConnectionError("https://site/nl/1234AB/1/diftar")
 
     with patch(GET_DIFTAR, side_effect=error) as fetch:
         await coordinator.async_refresh()
         await coordinator.async_refresh()
+        assert fetch.call_count == 1
+        freezer.tick(DIFTAR_INTERVAL)
+        await coordinator.async_refresh()
 
     assert fetch.call_count == 2
-    assert coordinator.last_update_success is True
-    assert coordinator.diftar_data == DATA
+    assert coordinator.data == DATA
     assert "Could not fetch the diftar data (ConnectionError)" in caplog.text
     assert "1234AB" not in caplog.text
 
 
-@pytest.mark.parametrize("change", [{CONF_DIFTAR_CODE: ""}, {CONF_COLLECTOR: "rova"}])
-async def test_nothing_is_fetched_without_a_code_or_for_another_collector(hass, change):
+async def test_an_unreadable_store_is_ignored(hass, hass_storage):
+    """Broken stored data only means logging in again."""
+    hass_storage["afvalwijzer_entry.diftar"] = {
+        "version": 1,
+        "data": {"login_id": _coordinator(hass)._login_id()},
+    }
+
+    assert (await _restarted(hass)).is_due
+
+
+@pytest.mark.parametrize(
+    ("change", "supported"),
+    [({}, True), ({CONF_DIFTAR_CODE: ""}, False), ({CONF_COLLECTOR: "rova"}, False)],
+)
+def test_diftar_needs_a_code_and_mijnafvalwijzer(change, supported):
     """Diftar is opt-in and only exists for mijnafvalwijzer."""
-    coordinator = _coordinator(hass, {**CONFIG, **change})
-
-    with patch(GET_DIFTAR) as fetch:
-        await coordinator.async_refresh()
-
-    fetch.assert_not_called()
-    assert coordinator.supports_diftar is False
+    assert supports_diftar({**CONFIG, **change}) is supported
 
 
 # --- sensor ---------------------------------------------------------------------------
 
 
 def _sensor(data):
-    coordinator = MagicMock(diftar_data=data, last_update_success=True)
+    coordinator = MagicMock(data=data, last_update_success=True)
     return DiftarSensor(coordinator, CONFIG)
 
 
@@ -344,7 +405,8 @@ async def test_the_sensor_exists_until_the_code_is_cleared(hass):
 
     assert result["reason"] == "reconfigure_successful"
     assert CONF_DIFTAR_CODE not in entry.data
-    assert hass.states.get(entity_id).state == "unavailable"
+    assert hass.states.get(entity_id) is None
+    assert er.async_get(hass).async_get(entity_id) is None
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -375,3 +437,97 @@ async def test_reconfiguring_by_display_name_keeps_the_code(hass, choice):
     assert result["reason"] == "reconfigure_successful"
     assert entry.data[CONF_COLLECTOR] == "mijnafvalwijzer"
     assert entry.data[CONF_DIFTAR_CODE] == CODE
+
+
+def _entry(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=CONFIG, unique_id="mijnafvalwijzer:1234AB:1"
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def schedule():
+    """Fake the pickup schedule of both providers."""
+    raw = [{"type": "gft", "date": f"{dt_util.now().year + 1}-01-05"}]
+    rova = "custom_components.afvalwijzer.collector.rova.get_waste_data_raw"
+    with (
+        patch(GETTER, return_value=raw),
+        patch(rova, return_value=raw),
+        patch(GET_NOTIFICATIONS, return_value=[]),
+    ):
+        yield
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "schedule")
+async def test_a_slow_diftar_site_does_not_hold_up_the_schedule(hass):
+    """The sensors of the schedule are there while diftar is still waiting."""
+    answer = threading.Event()
+
+    def _slow(*_args):
+        answer.wait(10)
+        return {**DATA, "year": dt_util.now().year}
+
+    entry = _entry(hass)
+    try:
+        # Not a mock: the test version of Home Assistant runs those in the event loop
+        with patch(GET_DIFTAR, new=_slow):
+            # Not waiting for anything else: that would include the diftar request
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            assert entry.state is ConfigEntryState.LOADED
+            assert hass.states.get("sensor.afvalwijzer_1234ab_1_gft") is not None
+            diftar = hass.states.get("sensor.afvalwijzer_1234ab_1_diftar")
+            assert diftar.state == "unavailable"
+
+            answer.set()
+            await hass.async_block_till_done(wait_background_tasks=True)
+    finally:
+        answer.set()
+
+    assert hass.states.get("sensor.afvalwijzer_1234ab_1_diftar").state == "5"
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "schedule")
+async def test_a_repair_to_another_provider_removes_the_code_and_the_sensor(hass):
+    """Other providers have no diftar login; the other sensors stay."""
+    entry = _entry(hass)
+    registry = er.async_get(hass)
+    with patch(GET_DIFTAR, return_value={**DATA, "year": dt_util.now().year}) as fetch:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        before = {
+            e.entity_id
+            for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        }
+
+        flow = await async_create_fix_flow(
+            hass,
+            f"unknown_address_{entry.entry_id}",
+            {"entry_id": entry.entry_id, "provider": "mijnafvalwijzer"},
+        )
+        flow.hass = hass
+        await flow.async_step_provider({CONF_COLLECTOR: "rova"})
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.data[CONF_COLLECTOR] == "rova"
+    assert CONF_DIFTAR_CODE not in entry.data
+    after = {
+        e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+    }
+    assert before - after == {"sensor.afvalwijzer_1234ab_1_diftar"}
+    assert fetch.call_count == 1
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "schedule")
+async def test_removing_the_entry_removes_the_stored_data(hass, hass_storage):
+    """Nothing stays behind in .storage."""
+    entry = _entry(hass)
+    with patch(GET_DIFTAR, return_value=DATA):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert f"afvalwijzer_{entry.entry_id}.diftar" in hass_storage
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert f"afvalwijzer_{entry.entry_id}.diftar" not in hass_storage

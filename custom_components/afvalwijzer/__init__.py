@@ -12,7 +12,11 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryError
-from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers import (
+    config_validation as cv,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.event import async_call_later, async_track_time_change
 
 from .common.sensor_utils import address_label
@@ -29,11 +33,17 @@ from .const.const import (
     DEFAULT_EXCLUDE_LIST,
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SHOW_FULL_TIMESTAMP,
+    DIFTAR_KEY,
     DOMAIN,
     ENTRY_DATA_KEYS,
     SPLIT_PROVIDERS,
 )
 from .coordinator import AfvalwijzerDataUpdateCoordinator, async_remove_cache
+from .coordinator_diftar import (
+    DiftarCoordinator,
+    async_remove_diftar_store,
+    supports_diftar,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -207,6 +217,15 @@ def _clear_unknown_address_issue_of_other_provider(
         ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
 
 
+@callback
+def _remove_diftar_sensor(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the sensor after the code was cleared or the provider switched."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == "sensor" and entity.translation_key == DIFTAR_KEY:
+            registry.async_remove(entity.entity_id)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Afvalwijzer integration."""
     hass.data.setdefault(DOMAIN, {})
@@ -242,11 +261,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         hass.async_create_task(coordinator.async_request_refresh())
 
+    diftar_coordinator: DiftarCoordinator | None = None
+    if supports_diftar(effective_config):
+        diftar_coordinator = DiftarCoordinator(
+            hass, effective_config, entry.entry_id, entry
+        )
+        await diftar_coordinator.async_load()
+    else:
+        _remove_diftar_sensor(hass, entry)
+
     hass.data[DOMAIN][entry.entry_id] = {
         "data": dict(entry.data),
         "options": options,
         "config": effective_config,
         "coordinator": coordinator,
+        "diftar_coordinator": diftar_coordinator,
     }
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
@@ -283,6 +312,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    if diftar_coordinator and diftar_coordinator.is_due:
+        # In the background: the setup must not wait for the diftar site
+        entry.async_create_background_task(
+            hass, diftar_coordinator.async_refresh(), "afvalwijzer diftar"
+        )
+
     return True
 
 
@@ -297,6 +332,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, _unknown_address_issue_id(entry))
     try:
         await async_remove_cache(hass, entry.entry_id)
+        await async_remove_diftar_store(hass, entry.entry_id)
     except Exception as err:
         _LOGGER.debug("Failed to remove Afvalwijzer cache: %s", err)
 

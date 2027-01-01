@@ -12,17 +12,16 @@ from .common.sensor_utils import address_key, build_device_info, make_unique_id
 from .const.const import (
     ATTR_LAST_COLLECTION_DATE,
     ATTR_LAST_COLLECTION_VOLUME,
+    DIFTAR_KEY,
     SENSOR_PREFIX,
 )
-
-_KEY = "diftar"
 
 
 class DiftarSensor(CoordinatorEntity, SensorEntity):
     """How often restafval was collected this year."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = _KEY
+    _attr_translation_key = DIFTAR_KEY
     _attr_icon = "mdi:counter"
     # Starts at 0 again every year.
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -31,15 +30,15 @@ class DiftarSensor(CoordinatorEntity, SensorEntity):
         """Initialize the diftar sensor."""
         super().__init__(coordinator)
         self.entity_id = (
-            f"sensor.{slugify(f'{SENSOR_PREFIX}{address_key(config)}_{_KEY}')}"
+            f"sensor.{slugify(f'{SENSOR_PREFIX}{address_key(config)}_{DIFTAR_KEY}')}"
         )
-        self._attr_unique_id = make_unique_id(config, _KEY)
+        self._attr_unique_id = make_unique_id(config, DIFTAR_KEY)
         self._attr_device_info = build_device_info(config)
 
     @property
     def _diftar_data(self) -> dict[str, Any] | None:
         """Return the data, unless it is still that of last year."""
-        data = self.coordinator.diftar_data
+        data = self.coordinator.data
         return data if data and data["year"] == dt_util.now().year else None
 
     @property

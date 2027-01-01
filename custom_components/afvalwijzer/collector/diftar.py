@@ -17,7 +17,7 @@ from ..common.main_functions import format_postal_code, waste_type_rename
 
 _LOGGER = logging.getLogger(__name__)
 
-_DEFAULT_TIMEOUT: tuple[float, float] = (5.0, 60.0)
+_DEFAULT_TIMEOUT: tuple[float, float] = (5.0, 20.0)
 _BASE_URL = "https://www.mijnafvalwijzer.nl"
 _AJAX_HEADERS = {"X-Requested-With": "XMLHttpRequest"}
 

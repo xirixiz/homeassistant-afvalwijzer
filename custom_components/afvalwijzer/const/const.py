@@ -310,6 +310,9 @@ ATTR_DAYS_UNTIL_COLLECTION_DATE = "days_until_collection_date"
 ATTR_LAST_COLLECTION_DATE = "last_collection_date"
 ATTR_LAST_COLLECTION_VOLUME = "last_collection_volume"
 
+# Waste type and translation key of the diftar sensor
+DIFTAR_KEY = "diftar"
+
 DOMAIN = "afvalwijzer"
 DOMAIN_DATA = "afvalwijzer_data"
 

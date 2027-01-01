@@ -124,8 +124,8 @@ async def async_setup_entry(
 
     _async_add_new_entities()
 
-    if getattr(coordinator, "supports_diftar", False):
-        async_add_entities([DiftarSensor(coordinator, config)])
+    if diftar_coordinator := entry_data.get("diftar_coordinator"):
+        async_add_entities([DiftarSensor(diftar_coordinator, config)])
 
     if not known_provider_types and not known_custom_types:
         _LOGGER.warning(
