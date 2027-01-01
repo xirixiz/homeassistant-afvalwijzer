@@ -104,6 +104,7 @@ WASTE_TYPE_MAPPING: dict[str, str] = {
     "kerstbo": "kerstbomen",
     "kerstbomen zelf wegbrengen": "kerstbomen",
     "kerstboom": "kerstbomen",
+    "kst": "kerstbomen",
     "luiers": "luiers",
     "md": "pmd",
     "mobiletransferpoint": "grip",
