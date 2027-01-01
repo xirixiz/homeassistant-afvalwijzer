@@ -21,6 +21,8 @@ This custom component tries to support as much as possible, but there are some m
 
 ## Supported waste collectors
 
+Not sure which provider to pick? Look up your municipality in [MUNICIPALITIES.md](MUNICIPALITIES.md).
+
 | Provider                       | Remark / source                  |
 | -------------------------------| -------------------------------- |
 | ACV                            | ximmio                           |
