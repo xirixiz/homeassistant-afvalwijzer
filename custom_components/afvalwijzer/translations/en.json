@@ -63,7 +63,7 @@
       }
     },
     "error": {
-      "invalid_duo_containers": "Invalid duo containers. Use name:type1+type2, comma separated, with every waste type used once."
+      "invalid_duo_containers": "Invalid duo containers. Use name:type1+type2, comma separated, with every waste type used once. A container can't have the name of a built-in sensor, such as today."
     }
   },
   "entity": {

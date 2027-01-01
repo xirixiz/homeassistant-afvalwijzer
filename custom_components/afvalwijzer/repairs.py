@@ -14,6 +14,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import entity_registry as er
 
 from .collector.main_collector import MainCollector
+from .common.duo_containers import safe_parse_duo_containers
 from .common.main_functions import WASTE_TYPE_MAPPING
 from .common.moved_municipalities import suggest_new_provider
 from .common.sensor_utils import (
@@ -24,6 +25,7 @@ from .common.sensor_utils import (
 from .config_flow import ALL_COLLECTORS, unique_id_from
 from .const.const import (
     CONF_COLLECTOR,
+    CONF_DUO_CONTAINERS,
     CONF_HOUSE_NUMBER,
     CONF_POSTAL_CODE,
     CONF_STREET_NAME,
@@ -40,6 +42,8 @@ _LOGGER = logging.getLogger(__name__)
 def _known_sensor_types(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
     """Return every type a sensor of this entry can have been created for."""
     types = {*WASTE_TYPE_MAPPING.values(), *RESERVED_SENSOR_KIND_KEYS}
+    duo_containers = safe_parse_duo_containers(entry.options.get(CONF_DUO_CONTAINERS))
+    types.update(container.key for container in duo_containers)
     # Types the mapping doesn't know are only found in the fetched schedule.
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("coordinator")
     if coordinator is not None:

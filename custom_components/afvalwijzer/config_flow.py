@@ -376,7 +376,14 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
                 ): cv.string,
                 vol.Optional(
                     CONF_DUO_CONTAINERS,
-                    default=current.get(CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS),
+                    # Not the current value: the frontend leaves a cleared field out
+                    # of the submitted form, so the old value would come back.
+                    default=DEFAULT_DUO_CONTAINERS,
+                    description={
+                        "suggested_value": (user_input or current).get(
+                            CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS
+                        )
+                    },
                 ): cv.string,
                 vol.Optional(
                     CONF_ENABLE_CALENDAR,

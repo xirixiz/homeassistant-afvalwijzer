@@ -418,6 +418,8 @@ Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd
 - The `today`, `tomorrow`, `day_after_tomorrow` and `next_type` sensors and the calendar show the container name.
   The container is known as the lowercase name in the `exclude_list`.
 - A waste type can be part of one container only. Leave the option empty to turn it off.
+- Don't give a container the name of a built-in sensor, such as `today`, or of another waste type at your address, such
+  as `pmd`.
 
 ---
 

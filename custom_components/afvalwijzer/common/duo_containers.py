@@ -19,6 +19,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .sensor_utils import RESERVED_SENSOR_KIND_KEYS
+
 
 @dataclass(frozen=True, slots=True)
 class DuoContainer:
@@ -59,6 +61,8 @@ def parse_duo_containers(raw: Any) -> list[DuoContainer]:
             raise ValueError(f"Invalid duo container: {entry!r}")
 
         container = DuoContainer(name=name, types=(types[0], types[1]))
+        if container.key in RESERVED_SENSOR_KIND_KEYS:
+            raise ValueError(f"Name of a built-in sensor: {name!r}")
         if container.key in keys or container.key in used_types:
             raise ValueError(f"Duplicate duo container name: {name!r}")
         if container.key in container.types or used_types & set(container.types):

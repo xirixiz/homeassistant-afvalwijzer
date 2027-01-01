@@ -63,7 +63,7 @@
       }
     },
     "error": {
-      "invalid_duo_containers": "Ongeldige duo-containers. Gebruik naam:type1+type2, gescheiden door komma's, waarbij elk afvaltype één keer voorkomt."
+      "invalid_duo_containers": "Ongeldige duo-containers. Gebruik naam:type1+type2, gescheiden door komma's, waarbij elk afvaltype één keer voorkomt. Een container kan niet de naam van een ingebouwde sensor hebben, zoals today."
     }
   },
   "entity": {

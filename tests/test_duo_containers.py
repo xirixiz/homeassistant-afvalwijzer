@@ -14,6 +14,7 @@ from custom_components.afvalwijzer.common.duo_containers import (
     parse_duo_containers,
     safe_parse_duo_containers,
 )
+from custom_components.afvalwijzer.common.sensor_utils import make_unique_id
 from custom_components.afvalwijzer.common.waste_data_transformer import (
     WasteDataTransformer,
 )
@@ -26,7 +27,9 @@ from custom_components.afvalwijzer.const.const import (
     CONF_SUFFIX,
     DOMAIN,
 )
+from custom_components.afvalwijzer.repairs import _known_sensor_types, _migrate_sensors
 from custom_components.afvalwijzer.sensor_provider import ProviderSensor
+from homeassistant.helpers import entity_registry as er
 
 DUOS = "Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd"
 
@@ -101,6 +104,9 @@ def test_parses_several_containers():
         "A:rest+gfte, a:pmd+papier",  # same name twice
         "rest:rest+gfte",  # name equals one of its own types
         "A:rest+gfte, gfte:pmd+papier",  # name equals another container's type
+        "Today:rest+gfte",  # name of a built-in sensor
+        "next_date:rest+gfte",
+        "notifications:rest+gfte",
     ],
 )
 def test_invalid_values_are_rejected(value):
@@ -336,3 +342,63 @@ def test_empty_entries_between_commas_are_skipped():
     containers = parse_duo_containers("Duo:rest+gfte,, ,")
 
     assert [c.name for c in containers] == ["Duo"]
+
+
+def _suggested(form):
+    """Return what the form shows, as the frontend does for a suggested value."""
+    marker = next(k for k in form["data_schema"].schema if k == CONF_DUO_CONTAINERS)
+    return marker.description["suggested_value"]
+
+
+@pytestmark_flow
+async def test_options_flow_can_clear_duo_containers(hass):
+    """A cleared field is missing from the submitted form, and clears the option."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={CONF_DUO_CONTAINERS: DUOS})
+
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert _suggested(form) == DUOS
+    await hass.config_entries.options.async_configure(form["flow_id"], {})
+
+    assert entry.options[CONF_DUO_CONTAINERS] == ""
+
+
+@pytestmark_flow
+async def test_options_flow_keeps_the_rejected_text(hass):
+    """After an error the text can be corrected instead of typed again."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        form["flow_id"], {CONF_DUO_CONTAINERS: "today:rest+gfte"}
+    )
+
+    assert form["errors"] == {CONF_DUO_CONTAINERS: "invalid_duo_containers"}
+    assert _suggested(form) == "today:rest+gfte"
+
+
+# --- repairs ------------------------------------------------------------------
+
+
+@pytestmark_flow
+async def test_a_repair_keeps_the_container_sensor_of_an_entry_that_is_not_loaded(hass):
+    """Without a fetched schedule, the container is known from the option."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={CONF_DUO_CONTAINERS: DUOS})
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        make_unique_id(dict(entry.data), "restafval/gft"),
+        config_entry=entry,
+    )
+    new_data = {**entry.data, CONF_COLLECTOR: "rova"}
+
+    _migrate_sensors(hass, entry, new_data, _known_sensor_types(hass, entry))
+
+    assert registry.async_get(old.entity_id).unique_id == make_unique_id(
+        new_data, "restafval/gft"
+    )
