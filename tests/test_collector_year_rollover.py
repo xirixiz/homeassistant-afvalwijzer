@@ -1,12 +1,13 @@
 """Tests that the RD4 collector also fetches next year's calendar."""
 
-from datetime import datetime
-
+import pytest
 import requests
 
 from custom_components.afvalwijzer.collector import rd4
 
-YEAR = datetime.now().year
+# A fixed clock: read at import, the real one can be a year off once the tests run.
+pytestmark = pytest.mark.freeze_time("2026-11-17 12:00:00")
+YEAR = 2026
 
 
 class FakeResponse:
