@@ -30,6 +30,7 @@ from .const.const import (
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SHOW_FULL_TIMESTAMP,
     DOMAIN,
+    ENTRY_DATA_KEYS,
     SPLIT_PROVIDERS,
 )
 from .coordinator import AfvalwijzerDataUpdateCoordinator, async_remove_cache
@@ -79,8 +80,14 @@ def _migrate_options_if_needed(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Ensure required options exist, migrating from legacy entry.data if needed."""
-    options: dict[str, Any] = dict(entry.options)
-    changed = False
+    # An import from YAML used to copy the address into the options, where it kept
+    # overriding the provider and address the entry was changed to.
+    options: dict[str, Any] = {
+        key: value
+        for key, value in entry.options.items()
+        if key not in ENTRY_DATA_KEYS or key not in entry.data
+    }
+    changed = len(options) != len(entry.options)
 
     if CONF_INCLUDE_TODAY not in options:
         options[CONF_INCLUDE_TODAY] = _derive_include_today_from_legacy(entry)

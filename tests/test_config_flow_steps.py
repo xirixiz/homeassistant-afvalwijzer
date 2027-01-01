@@ -22,6 +22,7 @@ from custom_components.afvalwijzer.const.const import (
     CONF_STREET_NAME,
     CONF_SUFFIX,
     DOMAIN,
+    ENTRY_DATA_KEYS,
 )
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
@@ -209,6 +210,7 @@ async def test_import_creates_an_entry(hass):
     assert result["data"][CONF_POSTAL_CODE] == "1234AB"
     assert result["data"][CONF_SUFFIX] == "B"
     assert result["options"][CONF_EXCLUDE_PICKUP_TODAY] is False
+    assert not set(result["options"]) & set(ENTRY_DATA_KEYS)
 
 
 @pytest.mark.parametrize(("exclude", "include"), [(True, False), (False, True)])

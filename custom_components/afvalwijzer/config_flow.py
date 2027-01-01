@@ -35,6 +35,7 @@ from .const.const import (
     DEFAULT_SEPARATE_CALENDARS,
     DEFAULT_SHOW_FULL_TIMESTAMP,
     DOMAIN,
+    ENTRY_DATA_KEYS,
     SENSOR_COLLECTORS_AFVALINFOLIJN,
     SENSOR_COLLECTORS_AMSTERDAM,
     SENSOR_COLLECTORS_BURGERPORTAAL,
@@ -184,7 +185,13 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             import_data[CONF_INCLUDE_TODAY] = not import_data[CONF_EXCLUDE_PICKUP_TODAY]
 
         cleaned = _clean_user_input(import_data)
-        options = _clean_options_input(import_data)
+        options = _clean_options_input(
+            {
+                key: value
+                for key, value in import_data.items()
+                if key not in ENTRY_DATA_KEYS
+            }
+        )
 
         collector = str(cleaned.get(CONF_COLLECTOR, ""))
         postal_code = str(cleaned.get(CONF_POSTAL_CODE, ""))
