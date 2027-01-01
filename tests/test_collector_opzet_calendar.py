@@ -7,7 +7,9 @@ import requests
 
 from custom_components.afvalwijzer.collector import opzet
 
-TODAY = date.today()
+# A fixed clock: read at import, the real one can be a day off once the tests run.
+pytestmark = pytest.mark.freeze_time("2026-11-17 12:00:00")
+TODAY = date(2026, 11, 17)
 IN_5 = (TODAY + timedelta(days=5)).isoformat()
 IN_12 = (TODAY + timedelta(days=12)).isoformat()
 IN_19 = (TODAY + timedelta(days=19)).isoformat()
