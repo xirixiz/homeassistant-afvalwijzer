@@ -195,7 +195,12 @@ def _address_schema_for(collector: str | None) -> vol.Schema:
 
 
 def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
-    """Return a schema for reconfiguration, pre-filled with current values."""
+    """Return a schema for reconfiguration.
+
+    The frontend leaves a cleared field out of the submitted form. The optional
+    fields therefore default to empty; the form shows their current values as
+    suggested values. With the current value as default it could not be cleared.
+    """
     # The form holds the displayed text, not the collector
     collector = _resolve_collector(str(current.get(CONF_COLLECTOR, "")))
 
@@ -210,7 +215,7 @@ def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
         vol.Required(
             CONF_HOUSE_NUMBER, default=current.get(CONF_HOUSE_NUMBER, "")
         ): cv.string,
-        vol.Optional(CONF_SUFFIX, default=current.get(CONF_SUFFIX, "")): cv.string,
+        vol.Optional(CONF_SUFFIX, default=""): cv.string,
     }
 
     if collector in SENSOR_COLLECTORS_RECYCLEAPP:
@@ -218,9 +223,7 @@ def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_STREET_NAME, default=current.get(CONF_STREET_NAME, ""))
         ] = cv.string
 
-    schema_dict[
-        vol.Optional(CONF_FRIENDLY_NAME, default=current.get(CONF_FRIENDLY_NAME, ""))
-    ] = cv.string
+    schema_dict[vol.Optional(CONF_FRIENDLY_NAME, default="")] = cv.string
 
     return vol.Schema(schema_dict)
 
@@ -448,9 +451,12 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
                 result = self.async_create_entry(title="", data=cleaned)
                 return result
 
-        current = dict(self._config_entry.options)
+        # After an error, show what was submitted instead of the stored options.
+        current = {**self._config_entry.options, **(user_input or {})}
         include_today = bool(current.get(CONF_INCLUDE_TODAY, DEFAULT_INCLUDE_TODAY))
 
+        # The text fields don't default to their current value: the frontend leaves a
+        # cleared field out of the submitted form, so the old value would come back.
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -465,11 +471,11 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
                 ): cv.boolean,
                 vol.Optional(
                     CONF_DEFAULT_LABEL,
-                    default=current.get(CONF_DEFAULT_LABEL, DEFAULT_DEFAULT_LABEL),
+                    default=DEFAULT_DEFAULT_LABEL,
                 ): cv.string,
                 vol.Optional(
                     CONF_EXCLUDE_LIST,
-                    default=current.get(CONF_EXCLUDE_LIST, DEFAULT_EXCLUDE_LIST),
+                    default=DEFAULT_EXCLUDE_LIST,
                 ): cv.string,
                 vol.Optional(
                     CONF_ENABLE_CALENDAR,
@@ -490,6 +496,7 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
             }
         )
 
+        schema = self.add_suggested_values_to_schema(schema, current)
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
 
