@@ -90,6 +90,7 @@ class MainCollector:
         exclude_pickup_today,
         exclude_list: str,
         default_label: str,
+        duo_containers: str = "",
     ):
         """Initialize MainCollector with parameters and fetch waste data."""
         # Normalize input parameters
@@ -101,6 +102,7 @@ class MainCollector:
         self.exclude_pickup_today = self._normalize_bool_param(exclude_pickup_today)
         self.exclude_list = str(exclude_list).strip().lower()
         self.default_label = str(default_label).strip()
+        self.duo_containers = str(duo_containers or "").strip()
 
         # One session for all requests in this refresh (waste + notifications)
         self._session = requests.Session()
@@ -114,6 +116,7 @@ class MainCollector:
             self.exclude_pickup_today,
             self.exclude_list,
             self.default_label,
+            self.duo_containers,
         )
 
         # Get notification data

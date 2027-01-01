@@ -17,6 +17,7 @@ from .common.errors import UnknownAddressError
 from .const.const import (
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DUO_CONTAINERS,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
     CONF_HOUSE_NUMBER,
@@ -125,6 +126,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 CONF_HOUSE_NUMBER,
                 CONF_SUFFIX,
                 CONF_STREET_NAME,
+                CONF_DUO_CONTAINERS,
             )
         )
 
@@ -160,6 +162,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     CONF_COLLECTOR: self.config.get(CONF_COLLECTOR),
                     CONF_SUFFIX: self.config.get(CONF_SUFFIX),
                     CONF_STREET_NAME: self.config.get(CONF_STREET_NAME),
+                    CONF_DUO_CONTAINERS: self.config.get(CONF_DUO_CONTAINERS),
                 },
                 "fetched_at": dt_util.utcnow().isoformat(),
                 "data": data,
@@ -216,6 +219,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 exclude_pickup_today=self.config.get(CONF_EXCLUDE_PICKUP_TODAY),
                 exclude_list=self.config.get(CONF_EXCLUDE_LIST),
                 default_label=self.config.get(CONF_DEFAULT_LABEL),
+                duo_containers=self.config.get(CONF_DUO_CONTAINERS) or "",
             )
         except UnknownAddressError:
             raise
