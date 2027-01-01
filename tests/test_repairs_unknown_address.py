@@ -103,6 +103,7 @@ def test_every_suggestion_is_a_provider():
     """A suggestion can always be chosen."""
     assert set(_NEW_PROVIDERS.values()) <= set(ALL_COLLECTORS)
     assert suggest_new_provider("4254CJ") == "breda"
+    assert suggest_new_provider("5685AB") == "best"
     assert suggest_new_provider("2318MD") is None
 
 
