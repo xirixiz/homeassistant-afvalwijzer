@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 import json
 import logging
 import pathlib
@@ -158,6 +159,47 @@ def _update_split_provider_issue(hass: HomeAssistant, entry: ConfigEntry) -> Non
     )
 
 
+def _unknown_address_issue_id(entry: ConfigEntry) -> str:
+    return f"unknown_address_{entry.entry_id}"
+
+
+def _update_unknown_address_issue(
+    hass: HomeAssistant, entry: ConfigEntry, known: bool
+) -> None:
+    """Raise a repair while the provider has no data for the address."""
+    if known:
+        ir.async_delete_issue(hass, DOMAIN, _unknown_address_issue_id(entry))
+        return
+
+    provider = entry.data[CONF_COLLECTOR]
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _unknown_address_issue_id(entry),
+        data={"entry_id": entry.entry_id, "provider": provider},
+        is_fixable=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="unknown_address",
+        translation_placeholders={
+            "address": address_label(dict(entry.data)),
+            "provider": provider,
+        },
+    )
+
+
+def _clear_unknown_address_issue_of_other_provider(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """Drop the repair once the entry was reconfigured to another provider.
+
+    With the same provider it stays until a refresh succeeds: deleting it here would
+    also forget that the user ignored it.
+    """
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, _unknown_address_issue_id(entry))
+    if issue and (issue.data or {}).get("provider") != entry.data.get(CONF_COLLECTOR):
+        ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Afvalwijzer integration."""
     hass.data.setdefault(DOMAIN, {})
@@ -173,10 +215,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _validate_required_config(effective_config)
     # Before the first refresh: the old provider may no longer return any data.
     _update_split_provider_issue(hass, entry)
+    _clear_unknown_address_issue_of_other_provider(hass, entry)
 
     coordinator = AfvalwijzerDataUpdateCoordinator(
         hass, effective_config, entry.entry_id
     )
+
+    coordinator.on_address_known = partial(_update_unknown_address_issue, hass, entry)
 
     # Pre-load translations (avoids blocking I/O in sensor callbacks).
     coordinator.sensor_translations = await hass.async_add_executor_job(
@@ -240,8 +285,9 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Clean up the repair and the cache file when a config entry is removed."""
+    """Clean up the repairs and the cache file when a config entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, _split_provider_issue_id(entry))
+    ir.async_delete_issue(hass, DOMAIN, _unknown_address_issue_id(entry))
     try:
         await async_remove_cache(hass, entry.entry_id)
     except Exception as err:

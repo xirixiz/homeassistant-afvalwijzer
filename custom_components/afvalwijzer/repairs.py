@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -12,14 +13,28 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import entity_registry as er
 
+from .collector.main_collector import MainCollector
 from .common.main_functions import WASTE_TYPE_MAPPING
+from .common.moved_municipalities import suggest_new_provider
 from .common.sensor_utils import (
     RESERVED_SENSOR_KIND_KEYS,
     address_label,
     make_unique_id,
 )
-from .config_flow import unique_id_from
-from .const.const import CONF_COLLECTOR, CONF_POSTAL_CODE, DOMAIN, SPLIT_PROVIDERS
+from .config_flow import ALL_COLLECTORS, unique_id_from
+from .const.const import (
+    CONF_COLLECTOR,
+    CONF_HOUSE_NUMBER,
+    CONF_POSTAL_CODE,
+    CONF_STREET_NAME,
+    CONF_SUFFIX,
+    DEFAULT_DEFAULT_LABEL,
+    DOMAIN,
+    SENSOR_COLLECTORS_RECYCLEAPP,
+    SPLIT_PROVIDERS,
+)
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _known_sensor_types(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
@@ -57,12 +72,43 @@ def _migrate_sensors(
             registry.async_update_entity(entity.entity_id, new_unique_id=new_id)
 
 
-class SplitProviderRepairFlow(RepairsFlow):
-    """Let the user choose the successor of a provider that was split up."""
+class _SwitchProviderRepairFlow(RepairsFlow):
+    """Base for a repair that moves an entry to another provider."""
 
     def __init__(self, entry_id: str) -> None:
         """Initialize the repair flow."""
         self._entry_id = entry_id
+
+    async def _async_switch(self, entry: ConfigEntry, provider: str) -> FlowResult:
+        """Move the entry and its sensors to the new provider."""
+        new_data = {**entry.data, CONF_COLLECTOR: provider}
+        new_unique_id = unique_id_from(new_data)
+        if any(
+            other.unique_id == new_unique_id
+            for other in self.hass.config_entries.async_entries(DOMAIN)
+            if other.entry_id != entry.entry_id
+        ):
+            return self.async_abort(reason="already_configured")
+
+        # Collected first: unloading drops the coordinator
+        sensor_types = _known_sensor_types(self.hass, entry)
+        try:
+            unloaded = await self.hass.config_entries.async_unload(entry.entry_id)
+        except OperationNotAllowed:
+            unloaded = False
+        if not unloaded:
+            return self.async_abort(reason="cannot_unload")
+
+        _migrate_sensors(self.hass, entry, new_data, sensor_types)
+        self.hass.config_entries.async_update_entry(
+            entry, data=new_data, unique_id=new_unique_id
+        )
+        await self.hass.config_entries.async_setup(entry.entry_id)
+        return self.async_create_entry(data={})
+
+
+class SplitProviderRepairFlow(_SwitchProviderRepairFlow):
+    """Let the user choose the successor of a provider that was split up."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -111,32 +157,81 @@ class SplitProviderRepairFlow(RepairsFlow):
             },
         )
 
-    async def _async_switch(self, entry: ConfigEntry, provider: str) -> FlowResult:
-        """Move the entry and its sensors to the new provider."""
-        new_data = {**entry.data, CONF_COLLECTOR: provider}
-        new_unique_id = unique_id_from(new_data)
-        if any(
-            other.unique_id == new_unique_id
-            for other in self.hass.config_entries.async_entries(DOMAIN)
-            if other.entry_id != entry.entry_id
-        ):
-            return self.async_abort(reason="already_configured")
 
-        # Collected first: unloading drops the coordinator
-        sensor_types = _known_sensor_types(self.hass, entry)
-        try:
-            unloaded = await self.hass.config_entries.async_unload(entry.entry_id)
-        except OperationNotAllowed:
-            unloaded = False
-        if not unloaded:
-            return self.async_abort(reason="cannot_unload")
-
-        _migrate_sensors(self.hass, entry, new_data, sensor_types)
-        self.hass.config_entries.async_update_entry(
-            entry, data=new_data, unique_id=new_unique_id
+def _has_schedule(data: dict[str, Any], provider: str) -> bool:
+    """Return whether the provider has pickups for the address (blocking)."""
+    try:
+        collector = MainCollector(
+            provider,
+            data.get(CONF_POSTAL_CODE),
+            data.get(CONF_HOUSE_NUMBER),
+            data.get(CONF_SUFFIX, ""),
+            data.get(CONF_STREET_NAME, ""),
+            exclude_pickup_today=False,
+            exclude_list="",
+            default_label=DEFAULT_DEFAULT_LABEL,
         )
-        await self.hass.config_entries.async_setup(entry.entry_id)
-        return self.async_create_entry(data={})
+    except Exception as err:
+        _LOGGER.debug("No schedule from %s (%s)", provider, type(err).__name__)
+        return False
+    return bool(collector.waste_data_raw)
+
+
+class UnknownAddressRepairFlow(_SwitchProviderRepairFlow):
+    """Let the user choose a new provider when the current one dropped the address."""
+
+    def __init__(self, entry_id: str, provider: str) -> None:
+        """Initialize the repair flow."""
+        super().__init__(entry_id)
+        self._provider = provider
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Start the flow; the input here is the issue, not an answer."""
+        return await self.async_step_provider()
+
+    async def async_step_provider(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Ask for the new provider, and switch if it knows the address."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        if entry is None:
+            return self.async_abort(reason="entry_not_found")
+        if entry.data[CONF_COLLECTOR] != self._provider:
+            # Already switched by reconfiguring the entry
+            return self.async_create_entry(data={})
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen = user_input[CONF_COLLECTOR]
+            if await self.hass.async_add_executor_job(
+                _has_schedule, dict(entry.data), chosen
+            ):
+                return await self._async_switch(entry, chosen)
+            errors["base"] = "no_schedule"
+        else:
+            chosen = suggest_new_provider(str(entry.data.get(CONF_POSTAL_CODE, "")))
+
+        # RecycleApp is Belgian and needs a street name
+        excluded = {self._provider, *SPLIT_PROVIDERS, *SENSOR_COLLECTORS_RECYCLEAPP}
+        return self.async_show_form(
+            step_id="provider",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_COLLECTOR, default=chosen or vol.UNDEFINED): (
+                        vol.In(
+                            [name for name in ALL_COLLECTORS if name not in excluded]
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "address": address_label(dict(entry.data)),
+                "provider": self._provider,
+            },
+        )
 
 
 async def async_create_fix_flow(
@@ -145,4 +240,8 @@ async def async_create_fix_flow(
     data: dict[str, str | int | float | None] | None,
 ) -> RepairsFlow:
     """Create the flow that fixes an issue."""
-    return SplitProviderRepairFlow(str((data or {}).get("entry_id", "")))
+    data = data or {}
+    entry_id = str(data.get("entry_id", ""))
+    if issue_id.startswith("unknown_address_"):
+        return UnknownAddressRepairFlow(entry_id, str(data.get("provider", "")))
+    return SplitProviderRepairFlow(entry_id)
