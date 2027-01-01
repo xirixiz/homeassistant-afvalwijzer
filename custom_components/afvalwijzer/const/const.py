@@ -188,6 +188,17 @@ CONF_ENABLE_CALENDAR = "enable_calendar"
 CONF_SEPARATE_CALENDARS = "separate_calendars"
 CONF_CALENDAR_SHOW_COLLECTOR = "calendar_show_collector"
 
+# What belongs in the data of an entry. Options override the data, so a provider or
+# address in the options would undo every later change of it.
+ENTRY_DATA_KEYS = (
+    CONF_COLLECTOR,
+    CONF_POSTAL_CODE,
+    CONF_HOUSE_NUMBER,
+    CONF_SUFFIX,
+    CONF_STREET_NAME,
+    CONF_FRIENDLY_NAME,
+)
+
 DEFAULT_INCLUDE_TODAY = True
 DEFAULT_SHOW_FULL_TIMESTAMP = True
 DEFAULT_ENABLE_CALENDAR = True
