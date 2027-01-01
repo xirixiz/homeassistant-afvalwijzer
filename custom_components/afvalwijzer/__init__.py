@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import Platform
 from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.event import async_call_later, async_track_time_change
 
+from .common.sensor_utils import address_label
 from .const.const import (
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
@@ -28,6 +29,7 @@ from .const.const import (
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SHOW_FULL_TIMESTAMP,
     DOMAIN,
+    SPLIT_PROVIDERS,
 )
 from .coordinator import AfvalwijzerDataUpdateCoordinator, async_remove_cache
 
@@ -130,6 +132,32 @@ def _build_effective_config(
     return {**dict(entry.data), **options}
 
 
+def _split_provider_issue_id(entry: ConfigEntry) -> str:
+    return f"provider_split_{entry.entry_id}"
+
+
+def _update_split_provider_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Raise a repair while the entry uses a provider that was split up."""
+    provider = entry.data.get(CONF_COLLECTOR)
+    if provider not in SPLIT_PROVIDERS:
+        ir.async_delete_issue(hass, DOMAIN, _split_provider_issue_id(entry))
+        return
+
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _split_provider_issue_id(entry),
+        data={"entry_id": entry.entry_id},
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="provider_split",
+        translation_placeholders={
+            "address": address_label(dict(entry.data)),
+            "provider": provider,
+        },
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Afvalwijzer integration."""
     hass.data.setdefault(DOMAIN, {})
@@ -143,6 +171,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     options = _migrate_options_if_needed(hass, entry)
     effective_config = _build_effective_config(entry, options)
     _validate_required_config(effective_config)
+    # Before the first refresh: the old provider may no longer return any data.
+    _update_split_provider_issue(hass, entry)
 
     coordinator = AfvalwijzerDataUpdateCoordinator(
         hass, effective_config, entry.entry_id
@@ -210,7 +240,8 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Clean up the cache file when a config entry is removed."""
+    """Clean up the repair and the cache file when a config entry is removed."""
+    ir.async_delete_issue(hass, DOMAIN, _split_provider_issue_id(entry))
     try:
         await async_remove_cache(hass, entry.entry_id)
     except Exception as err:

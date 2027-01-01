@@ -145,5 +145,26 @@
         "name": "{type} Calendar"
       }
     }
+  },
+  "issues": {
+    "provider_split": {
+      "title": "Waste provider {provider} was split up",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Choose the new waste provider",
+            "description": "The waste provider `{provider}` was split up: each municipality now has its own. Choose the municipality for {address}. Your sensors and their history are kept.",
+            "data": {
+              "provider": "Municipality"
+            }
+          }
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
+      }
+    }
   }
 }
