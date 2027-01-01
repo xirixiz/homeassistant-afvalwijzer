@@ -65,7 +65,7 @@ This custom component tries to support as much as possible, but there are some m
 | Maassluis                      | klikogroep                       |
 | Meerlanden                     | ximmio                           |
 | Meppel                         |                                  |
-| Middelburg-Vlissingen          | opzet                            |
+| Middelburg                     | opzet                            |
 | Mijn Afvalwijzer               |                                  |
 | Mijnafvalzaken                 | opzet                            |
 | Moerdijk                       | burgerportaal                    |
@@ -99,6 +99,7 @@ This custom component tries to support as much as possible, but there are some m
 | Utrecht                        | burgerportaal                    |
 | Venlo                          | ximmio                           |
 | Venray                         |                                  |
+| Vlissingen                     | opzet                            |
 | Voorschoten                    | opzet                            |
 | Waalre                         |                                  |
 | Waardlanden                    |                                  |

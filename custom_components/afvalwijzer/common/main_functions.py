@@ -96,6 +96,7 @@ WASTE_TYPE_MAPPING: dict[str, str] = {
     "inzameling papier en karton": "papier",
     "inzameling plastic, blik en drankenkartons": "pmd",
     "inzameling pmd": "pmd",
+    "inzameling pmd.": "pmd",
     "kca klein chemisch afval": "kca",
     "kcalocatie": "kca-locatie",
     "kerst": "kerstbomen",
