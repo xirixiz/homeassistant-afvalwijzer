@@ -25,7 +25,6 @@ LOGGER = logging.getLogger(__name__)
 # sync with the "Known unsupported municipalities" list in README.md.
 KNOWN_UNSUPPORTED_MUNICIPALITIES = {
     "Haaksbergen",
-    "Landsmeer",
     "Schiermonnikoog",
     "Vlieland",
     "Weert",

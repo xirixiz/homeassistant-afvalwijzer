@@ -1,6 +1,6 @@
 """Tests for the RD4 app notifications (address-only session)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 import requests
@@ -11,7 +11,9 @@ from custom_components.afvalwijzer.collector.main_collector import MainCollector
 API = "https://data.rd4.nl/api/v2"
 TOKEN = "session-token"
 RD4_CLIENT, GEUL_EN_MAAS_CLIENT = rd4._APP_CLIENTS
-RECENT = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+# A fixed clock, as messages older than 30 days are dropped.
+pytestmark = pytest.mark.freeze_time("2026-11-17 12:00:00")
+RECENT = "2026-11-15T12:00:00Z"
 
 
 class FakeResponse:

@@ -195,7 +195,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ) or not self._validate_house_number(house_number):
             return self.async_abort(reason="invalid_address")
 
-        await self.async_set_unique_id(_unique_id_from(cleaned))
+        await self.async_set_unique_id(unique_id_from(cleaned))
         self._abort_if_unique_id_configured()
 
         return self.async_create_entry(
@@ -239,7 +239,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             elif not self._validate_house_number(house_number):
                 errors["base"] = "invalid_house_number"
             else:
-                await self.async_set_unique_id(_unique_id_from(cleaned))
+                await self.async_set_unique_id(unique_id_from(cleaned))
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title="Afvalwijzer", data=cleaned)
 
@@ -288,7 +288,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 assert self._reconfigure_entry is not None
 
-                new_unique_id = _unique_id_from(cleaned)
+                new_unique_id = unique_id_from(cleaned)
                 await self.async_set_unique_id(new_unique_id)
                 if self._reconfigure_entry.unique_id != new_unique_id:
                     # Abort if another entry already covers this address
@@ -437,7 +437,7 @@ def _clean_options_input(options_input: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-def _unique_id_from(cleaned: dict[str, Any]) -> str:
+def unique_id_from(cleaned: dict[str, Any]) -> str:
     """Return a unique ID based on collector and address."""
     collector = str(cleaned.get(CONF_COLLECTOR, "")).strip()
     postal_code = str(cleaned.get(CONF_POSTAL_CODE, "")).strip()

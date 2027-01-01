@@ -152,5 +152,48 @@
         "name": "{type} Kalender"
       }
     }
+  },
+  "issues": {
+    "provider_split": {
+      "title": "Afvalinzamelaar {provider} is opgesplitst",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Kies de nieuwe afvalinzamelaar",
+            "description": "De afvalinzamelaar `{provider}` is opgesplitst: elke gemeente heeft nu een eigen afvalkalender. Kies de gemeente voor {address}. Je sensoren en hun geschiedenis blijven behouden.",
+            "data": {
+              "provider": "Gemeente"
+            }
+          }
+        },
+        "abort": {
+          "already_configured": "Dit adres is al geconfigureerd met de gekozen inzamelaar. Verwijder een van de twee configuraties.",
+          "entry_not_found": "Deze configuratie bestaat niet meer.",
+          "cannot_unload": "De configuratie kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
+        }
+      }
+    },
+    "unknown_address": {
+      "title": "{provider} heeft geen gegevens voor je adres",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Kies de nieuwe afvalinzamelaar",
+            "description": "`{provider}` heeft geen ophaalschema voor {address}. Waarschijnlijk is je gemeente overgestapt naar een andere afvalinzamelaar. Kies de nieuwe; als die bekend is, staat hij al ingevuld. Het adres wordt eerst gecontroleerd, en je sensoren en hun geschiedenis blijven behouden.\n\nStaat je inzamelaar er niet bij? Dan wordt die mogelijk nog niet ondersteund. Klopt het adres niet? Sluit dit dan en herconfigureer de integratie.",
+            "data": {
+              "provider": "Afvalinzamelaar"
+            }
+          }
+        },
+        "error": {
+          "no_schedule": "Deze inzamelaar heeft geen ophaalschema voor je adres, of is nu niet bereikbaar."
+        },
+        "abort": {
+          "already_configured": "Dit adres is al geconfigureerd met de gekozen inzamelaar. Verwijder een van de twee configuraties.",
+          "entry_not_found": "Deze configuratie bestaat niet meer.",
+          "cannot_unload": "De configuratie kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
+        }
+      }
+    }
   }
 }

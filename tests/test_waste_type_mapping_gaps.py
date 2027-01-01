@@ -17,6 +17,8 @@ from custom_components.afvalwijzer.common.main_functions import waste_type_renam
         ("DROCO", "papier"),
         ("ZWAKRA", "pmd"),
         ("KERST", "kerstbomen"),
+        ("KERSTBO", "kerstbomen"),
+        ("KST", "kerstbomen"),
         ("pruning", "snoeiafval"),
         ("residual", "restafval"),
         ("md", "pmd"),

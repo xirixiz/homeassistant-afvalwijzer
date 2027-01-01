@@ -37,6 +37,7 @@ Everything you need is already in `scripts/`:
 | `scripts/coverage` | Tests plus coverage and `pytest.xml`, which is what CI runs |
 | `scripts/test-module` | Run a single module against the live providers |
 | `scripts/check-municipality-coverage` | Check which municipalities are covered |
+| `scripts/generate-municipality-list` | Regenerate `MUNICIPALITIES.md` after changing the addresses in `tests/test_data.py` (first run `scripts/download-addresses-Nederland` and `scripts/convert-zst-to-pkl`) |
 | `scripts/lint` | `ruff check . --fix` |
 | `scripts/develop` | `docker compose up --watch` to run Home Assistant locally with the component mounted; it restarts when the component changes |
 | `scripts/upgrade` | Upgrade to the latest (pre-release) Home Assistant |
