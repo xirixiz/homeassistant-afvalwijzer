@@ -1,6 +1,5 @@
 """Tests for the RD4 calendar: both years, the answers it can get and the parsing."""
 
-from datetime import datetime
 import logging
 
 import pytest
@@ -10,7 +9,9 @@ from custom_components.afvalwijzer.collector import rd4
 
 from .fakes import FakeResponse, FakeSession
 
-YEAR = datetime.now().year
+# A fixed clock: read at import, the real one can be a year off once the tests run.
+pytestmark = pytest.mark.freeze_time("2026-11-17 12:00:00")
+YEAR = 2026
 
 
 def _answer(*items, success=True):
