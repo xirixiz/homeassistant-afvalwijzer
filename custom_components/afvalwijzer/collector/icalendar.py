@@ -73,7 +73,6 @@ def get_waste_data_raw(
 
     # Also fetch next year, so the schedule does not run dry at the end of the
     # year. Next year's calendar may not be published yet, so failures are ignored.
-    next_url = _build_url(provider, year + 1, postal_code, house_number, suffix)
     next_year = year + 1
     next_url = _build_url(provider, next_year, postal_code, house_number, suffix)
     try:
@@ -86,9 +85,7 @@ def get_waste_data_raw(
         waste_data_raw_temp = f"{waste_data_raw_temp}\n{next_year_raw}".strip()
     except requests.exceptions.RequestException as err:
         detail = describe_request_error(err)
-        _LOGGER.debug(
-            "iCalendar: no data for %s (%s)", next_year, detail
-        )
+        _LOGGER.debug("iCalendar: no data for %s (%s)", next_year, detail)
 
     if not waste_data_raw_temp:
         _LOGGER.error("No waste data found!")
