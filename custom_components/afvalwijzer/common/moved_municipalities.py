@@ -13,6 +13,10 @@ _MOVED_MUNICIPALITIES: dict[str, tuple[str, str]] = {
             "4281 4283 4284 4285 4286 4287 4288"
         ),
     ),
+    "Best": (
+        "best",
+        "5681 5682 5683 5684 5685",
+    ),
     "Borger-Odoorn": (
         "areareiniging",
         (

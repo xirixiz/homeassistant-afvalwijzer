@@ -481,6 +481,7 @@ def test_fetch_data_hands_the_settings_to_the_collector_and_returns_its_data():
         exclude_pickup_today=True,
         exclude_list="pmd",
         default_label="geen",
+        duo_containers="",
     )
     assert data == {
         "waste_data_with_today": {"gft": "a"},

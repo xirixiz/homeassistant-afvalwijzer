@@ -345,3 +345,33 @@ async def test_the_sensor_exists_until_the_code_is_cleared(hass):
     assert result["reason"] == "reconfigure_successful"
     assert CONF_DIFTAR_CODE not in entry.data
     assert hass.states.get(entity_id).state == "unavailable"
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize("choice", ["Mijn Afvalwijzer", "Eindhoven (Mijn Afvalwijzer)"])
+async def test_reconfiguring_by_display_name_keeps_the_code(hass, choice):
+    """The form holds the displayed text of the collector, not its key."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=CONFIG, unique_id="mijnafvalwijzer:1234AB:1"
+    )
+    entry.add_to_hass(hass)
+
+    form = await entry.start_reconfigure_flow(hass)
+    shown = {
+        str(marker): marker.description["suggested_value"]
+        for marker in form["data_schema"].schema
+        if marker.description
+    }
+    assert shown[CONF_COLLECTOR] == "Mijn Afvalwijzer"
+    assert shown[CONF_DIFTAR_CODE] == CODE
+
+    with patch.object(
+        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {**shown, CONF_COLLECTOR: choice}
+        )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_COLLECTOR] == "mijnafvalwijzer"
+    assert entry.data[CONF_DIFTAR_CODE] == CODE
