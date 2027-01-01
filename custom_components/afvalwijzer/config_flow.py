@@ -94,30 +94,39 @@ ALL_COLLECTORS = sorted(
 )
 
 
+def _collector_label(collector: str) -> str:
+    """Return the displayed text of a collector."""
+    return COLLECTOR_LABELS.get(collector, collector)
+
+
 def _collector_choices() -> dict[str, str]:
     """Return the dropdown entries: display text -> collector.
 
     A municipality is listed with the collector that serves it (e.g. "Harderwijk
     (Omrin)"), so users can search on where they live. The collectors themselves
     stay selectable. A municipality named like its own collector (Amsterdam) is not
-    listed twice.
+    listed twice. Where another collector serves the municipality by now (Westland),
+    the collector with its name is left out, as people would pick that one.
     """
-    choices = {
-        COLLECTOR_LABELS.get(collector, collector): collector
-        for collector in ALL_COLLECTORS
-    }
-    taken = {text.casefold() for text in choices}
+    choices = {_collector_label(collector): collector for collector in ALL_COLLECTORS}
+    named_like = {text.casefold(): text for text in choices}
 
     for municipality, collector in MUNICIPALITY_COLLECTORS.items():
-        if municipality.casefold() in taken:
+        same_name = named_like.get(municipality.casefold())
+        if same_name and choices[same_name] == collector:
             continue
-        label = COLLECTOR_LABELS.get(collector, collector)
-        choices[f"{municipality} ({label})"] = collector
+        if same_name:
+            del choices[same_name]
+        choices[f"{municipality} ({_collector_label(collector)})"] = collector
     return choices
 
 
 COLLECTOR_CHOICES = _collector_choices()
-_CHOICES_CASEFOLD = {text.casefold(): key for text, key in COLLECTOR_CHOICES.items()}
+# Also the collectors that are not offered: existing entries can still have them.
+_CHOICES_CASEFOLD = {
+    **{_collector_label(key).casefold(): key for key in ALL_COLLECTORS},
+    **{text.casefold(): key for text, key in COLLECTOR_CHOICES.items()},
+}
 
 
 def _resolve_collector(choice: str) -> str | None:
@@ -131,11 +140,6 @@ def _resolve_collector(choice: str) -> str | None:
     if choice in ALL_COLLECTORS:
         return choice
     return None
-
-
-def _collector_label(collector: str) -> str:
-    """Return the displayed text of a collector."""
-    return COLLECTOR_LABELS.get(collector, collector)
 
 
 def _display_collector(value: str) -> str:
@@ -192,7 +196,8 @@ def _address_schema_for(collector: str | None) -> vol.Schema:
 
 def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
     """Return a schema for reconfiguration, pre-filled with current values."""
-    collector = current.get(CONF_COLLECTOR, "")
+    # The form holds the displayed text, not the collector
+    collector = _resolve_collector(str(current.get(CONF_COLLECTOR, "")))
 
     schema_dict: dict[vol.Marker, Any] = {
         vol.Required(
@@ -363,10 +368,11 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            cleaned = _clean_user_input(user_input)
-            typed_collector = str(cleaned[CONF_COLLECTOR])
+            typed_collector = str(user_input[CONF_COLLECTOR])
             resolved = _resolve_collector(typed_collector)
-            cleaned[CONF_COLLECTOR] = resolved or typed_collector
+            cleaned = _clean_user_input(
+                {**user_input, CONF_COLLECTOR: resolved or typed_collector}
+            )
 
             postal_code = str(cleaned[CONF_POSTAL_CODE])
             house_number = str(cleaned[CONF_HOUSE_NUMBER])

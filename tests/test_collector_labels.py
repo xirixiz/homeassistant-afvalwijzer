@@ -5,6 +5,7 @@ from custom_components.afvalwijzer.config_flow import (
     COLLECTOR_CHOICES,
     _collector_selector,
     _reconfigure_schema_for,
+    _resolve_collector,
 )
 from custom_components.afvalwijzer.const.const import (
     COLLECTOR_LABELS,
@@ -33,10 +34,13 @@ def test_selector_is_searchable_and_shows_the_display_text():
 
 
 def test_every_collector_is_offered_under_its_display_name():
-    """All collectors stay selectable."""
-    assert {COLLECTOR_CHOICES[COLLECTOR_LABELS[key]] for key in ALL_COLLECTORS} == set(
-        ALL_COLLECTORS
-    )
+    """All collectors stay selectable, except where the name would mislead."""
+    not_offered = {
+        key for key in ALL_COLLECTORS if COLLECTOR_LABELS[key] not in COLLECTOR_CHOICES
+    }
+
+    assert not_offered == {"berkelland", "westland"}
+    assert all(_resolve_collector(COLLECTOR_LABELS[k]) == k for k in ALL_COLLECTORS)
     assert COLLECTOR_CHOICES["Cyclus NV"] == "cyclus"
     assert COLLECTOR_CHOICES["Súdwest-Fryslân"] == "sudwestfryslan"
 

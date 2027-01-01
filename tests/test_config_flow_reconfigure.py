@@ -200,3 +200,53 @@ async def test_reconfigure_rejects_an_unknown_collector(hass):
     assert result["errors"] == {CONF_COLLECTOR: "invalid_collector"}
     assert entry.data[CONF_COLLECTOR] == "mijnafvalwijzer"
     assert entry.data[CONF_POSTAL_CODE] == "1234AB"
+
+
+async def test_reconfigure_keeps_the_street_name_of_recycleapp(hass):
+    """The form shows the collector's name, and still has to ask for the street."""
+    data = {
+        CONF_COLLECTOR: "recycleapp",
+        CONF_POSTAL_CODE: "3001",
+        CONF_HOUSE_NUMBER: "1",
+        CONF_SUFFIX: "",
+        CONF_STREET_NAME: "Teststraat",
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=data, unique_id="recycleapp:3001:1::Teststraat"
+    )
+    entry.add_to_hass(hass)
+
+    form = await entry.start_reconfigure_flow(hass)
+    unchanged = form["data_schema"]({})
+    assert unchanged[CONF_COLLECTOR] == "RecycleApp"
+
+    with patch.object(
+        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], unchanged
+        )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_STREET_NAME] == "Teststraat"
+    assert entry.unique_id == "recycleapp:3001:1::Teststraat"
+
+
+async def test_reconfigure_an_entry_of_a_collector_that_is_not_offered(hass):
+    """An existing entry keeps working, although new users can't pick its collector."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_COLLECTOR: "westland"}
+    )
+
+    form = await entry.start_reconfigure_flow(hass)
+    with patch.object(
+        hass.config_entries, "async_reload", AsyncMock(return_value=True)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], form["data_schema"]({})
+        )
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_COLLECTOR] == "westland"

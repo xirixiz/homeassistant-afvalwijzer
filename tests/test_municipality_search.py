@@ -10,7 +10,7 @@ from custom_components.afvalwijzer.config_flow import (
     AfvalwijzerConfigFlow,
     _resolve_collector,
 )
-from custom_components.afvalwijzer.const.const import CONF_COLLECTOR
+from custom_components.afvalwijzer.const.const import COLLECTOR_LABELS, CONF_COLLECTOR
 from custom_components.afvalwijzer.const.municipalities import MUNICIPALITY_COLLECTORS
 
 
@@ -36,6 +36,19 @@ def test_municipality_named_like_its_collector_is_listed_once():
     """Amsterdam is both a municipality and a collector: only the collector shows."""
     assert "Amsterdam" in COLLECTOR_CHOICES
     assert not any(text.startswith("Amsterdam (") for text in COLLECTOR_CHOICES)
+
+
+def test_every_municipality_leads_to_the_collector_that_serves_it():
+    """Also when another collector is named after the municipality."""
+    for municipality, collector in MUNICIPALITY_COLLECTORS.items():
+        label = COLLECTOR_LABELS[collector]
+        by_name = COLLECTOR_CHOICES.get(municipality)
+        assert by_name in (None, collector), municipality
+        assert collector == (by_name or COLLECTOR_CHOICES[f"{municipality} ({label})"])
+
+    assert COLLECTOR_CHOICES["Westland (HVC)"] == "hvc"
+    assert COLLECTOR_CHOICES["Berkelland (Twente Milieu)"] == "twentemilieu"
+    assert "Westland" not in COLLECTOR_CHOICES
 
 
 @pytest.mark.parametrize(
