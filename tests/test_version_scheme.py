@@ -61,6 +61,7 @@ def test_retired_beta_suffix_is_rejected():
         sort_key("2026.1018-b01")
 
 
+@pytest.mark.freeze_time("2026-06-15 12:00:00")
 @pytest.mark.parametrize(
     ("current", "beta", "expected"),
     [
@@ -72,5 +73,21 @@ def test_retired_beta_suffix_is_rejected():
 )
 def test_computed_versions_move_forward(current, beta, expected):
     """Each step scripts/update-version can take is an increase, never a downgrade."""
+    assert compute_next_version(current, beta=beta) == expected
+    assert sort_key(current) < sort_key(expected)
+
+
+@pytest.mark.freeze_time("2027-01-01 12:00:00")
+@pytest.mark.parametrize(
+    ("current", "beta", "expected"),
+    [
+        ("2026.1027", False, "2027.1000"),
+        ("2026.1027", True, "2027.1000.b1"),
+        ("2026.1028.b2", False, "2027.1000"),
+        ("2026.1028.b2", True, "2027.1000.b1"),
+    ],
+)
+def test_a_new_year_restarts_the_sequence(current, beta, expected):
+    """The first release of a year starts at 1000 and is still an increase."""
     assert compute_next_version(current, beta=beta) == expected
     assert sort_key(current) < sort_key(expected)

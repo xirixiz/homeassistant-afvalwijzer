@@ -23,6 +23,7 @@ URL = f"https://example.nl/api?postcode={POSTAL_CODE}&huisnummer={HOUSE_NUMBER}"
 
 # (module, provider, extra keyword arguments). The first request of each fails.
 COLLECTORS = [
+    ("afvalinfolijn", "afvalinzicht", {}),
     ("amsterdam", "amsterdam", {}),
     ("burgerportaal", "assen", {}),
     ("circulus", "circulus", {}),
@@ -209,6 +210,20 @@ INVALID_DATA = [
         ValueError,
     ),
     ("deafvalapp", "deafvalapp", _Answer(text=f"GFT;{_BAD_DATE};\n"), ValueError),
+    (
+        "afvalinfolijn",
+        "afvalinzicht",
+        # one answer for the login, the streams and the pickups
+        _Answer(
+            {
+                "response": {"ResponseCode": "00"},
+                "adressen": [{"adm_id": 1, "adr_id": 2}],
+                "afvalstromen": [{"fra_id": 3, "fra_name": "GFT"}],
+                "inzameldagen": [{"fra_id": 3, "rtd_datum": _BAD_DATE}],
+            }
+        ),
+        ValueError,
+    ),
 ]
 
 

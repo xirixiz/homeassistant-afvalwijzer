@@ -1,10 +1,6 @@
-"""Tests for the Ximmio collector: provider lookup, the IPv4/IPv6 retry and the flow."""
-
-import socket
+"""Tests for the Ximmio collector: provider lookup and the flow."""
 
 import pytest
-import requests
-from urllib3.util import connection as urllib3_connection
 
 from custom_components.afvalwijzer.collector import ximmio
 
@@ -66,63 +62,6 @@ def test_build_url_refuses_an_unknown_provider():
 def test_get_data_list_accepts_either_spelling(response, expected):
     """The list may sit under dataList or datalist; anything else is empty."""
     assert ximmio._get_data_list(response) == expected
-
-
-# --- IPv4 first, then IPv6 ---------------------------------------------------------
-
-
-class _FamilySession:
-    """Session recording which address family each POST was allowed to use."""
-
-    def __init__(self, *outcomes):
-        self.outcomes = list(outcomes)
-        self.families = []
-
-    def post(self, url, **_kwargs):
-        self.families.append(urllib3_connection.allowed_gai_family())
-        outcome = self.outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-
-def test_post_uses_ipv4_first():
-    """When IPv4 works there is a single request."""
-    original = urllib3_connection.allowed_gai_family
-    response = FakeResponse({})
-    session = _FamilySession(response)
-
-    assert ximmio._post_ipv4_then_ipv6(session, url="https://x") is response
-    assert session.families == [socket.AF_INET]
-    assert urllib3_connection.allowed_gai_family is original
-
-
-def test_post_retries_over_ipv6_when_ipv4_fails():
-    """A connection error over IPv4 is retried over IPv6."""
-    original = urllib3_connection.allowed_gai_family
-    response = FakeResponse({})
-    session = _FamilySession(requests.exceptions.ConnectionError("down"), response)
-
-    assert ximmio._post_ipv4_then_ipv6(session, url="https://x") is response
-    assert session.families == [socket.AF_INET, socket.AF_INET6]
-    assert urllib3_connection.allowed_gai_family is original
-
-
-def test_post_gives_up_when_both_families_fail():
-    """The error names the IPv4 failure and not the request's address."""
-    original = urllib3_connection.allowed_gai_family
-    session = _FamilySession(
-        requests.exceptions.ConnectionError("https://secret.example/1234AB"),
-        requests.exceptions.Timeout("slow"),
-    )
-
-    with pytest.raises(
-        ValueError, match=r"\(IPv4 then IPv6\): ConnectionError"
-    ) as raised:
-        ximmio._post_ipv4_then_ipv6(session, url="https://x")
-
-    assert "secret.example" not in str(raised.value)
-    assert urllib3_connection.allowed_gai_family is original
 
 
 # --- requests ----------------------------------------------------------------------

@@ -8,7 +8,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.afvalwijzer.config_flow import (
     _clean_options_input,
     _clean_user_input,
-    _unique_id_from,
+    unique_id_from,
 )
 from custom_components.afvalwijzer.const.const import (
     CONF_COLLECTOR,
@@ -389,4 +389,4 @@ def test_clean_options_input_defaults():
 )
 def test_unique_id(cleaned, expected):
     """The unique id identifies the collector and the whole address."""
-    assert _unique_id_from(cleaned) == expected
+    assert unique_id_from(cleaned) == expected

@@ -19,6 +19,9 @@ _LOGGER = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT: tuple[float, float] = (5.0, 60.0)
 
+# The Amsterdam API gateway blocks the default python-requests User-Agent.
+_USER_AGENT = "Afvalwijzer (+https://github.com/xirixiz/homeassistant-afvalwijzer)"
+
 # Amsterdam collects plastic together with the rest waste.
 _TYPE_ALIASES = {"plastic": "pmd-restafval"}
 
@@ -190,6 +193,7 @@ def _fetch_waste_data_raw_temp(
         response = session.get(
             f"{base_url}/",
             params=params,
+            headers={"User-Agent": _USER_AGENT},
             timeout=timeout,
             verify=verify,
         )

@@ -4,6 +4,7 @@ import pytest
 import requests
 
 from custom_components.afvalwijzer.collector import mijnafvalwijzer
+from custom_components.afvalwijzer.common.errors import UnknownAddressError
 
 
 def _item(waste_type, date, name_type=None):
@@ -187,6 +188,27 @@ def test_get_waste_data_raw_without_a_schedule_raises_key_error():
     with pytest.raises(KeyError):
         mijnafvalwijzer.get_waste_data_raw(
             "mijnafvalwijzer", "2382XB", "14", "", session=session
+        )
+
+
+def test_get_waste_data_raw_recognises_an_unknown_address():
+    """The answer for a municipality that left is told apart from other errors."""
+    answer = {"response": "NOK", "data": [], "error": "No Afvaldata"}
+    session = FakeSession(FakeResponse(answer))
+
+    with pytest.raises(UnknownAddressError):
+        mijnafvalwijzer.get_waste_data_raw(
+            "mijnafvalwijzer", "3991XC", "15", "", session=session
+        )
+
+
+def test_an_empty_schedule_only_means_unknown_for_a_municipality_that_left():
+    """Utrechtse Heuvelrug left, but its addresses are still known."""
+    session = FakeSession(FakeResponse(_response([])))
+
+    with pytest.raises(UnknownAddressError):
+        mijnafvalwijzer.get_waste_data_raw(
+            "mijnafvalwijzer", "3941 RK", "50", "B", session=session
         )
 
 

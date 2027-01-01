@@ -2,9 +2,14 @@
 
 API = "api"
 NAME = "afvalwijzer"
-VERSION = "2026.1025"
+VERSION = "2027.1000"
 
 ISSUE_URL = "https://github.com/xirixiz/homeassistant-afvalwijzer/issues"
+
+SENSOR_COLLECTORS_AFVALINFOLIJN = {
+    "afvalinfolijn": "https://api.afvalinfolijn.nl",
+    "afvalinzicht": "https://api.afvalinfolijn.nl",
+}
 
 SENSOR_COLLECTORS_AMSTERDAM = {
     "amsterdam": "https://api.data.amsterdam.nl/v1/afvalwijzer/afvalwijzer",
@@ -18,6 +23,7 @@ SENSOR_COLLECTORS_BURGERPORTAAL = {
     "groningen": "452048812597326549",
     "moerdijk": "452048812597352613",
     "nijkerk": "138204213565304094",
+    "oisterwijk": "452048812597339353",
     "rmn": "138204213564933597",
     "tilburg": "452048812597339353",
     "utrecht": "452048812597339479",
@@ -74,6 +80,7 @@ SENSOR_COLLECTORS_OPZET = {
     "afvalstoffendienst": "https://afvalstoffendienst.nl",
     "afvalstoffendienstkalender": "https://afvalstoffendienst.nl",
     "berkelland": "https://afvalkalender.gemeenteberkelland.nl",
+    "best": "https://afvalkalender.gemeentebest.nl",
     "cranendonck": "https://afvalkalender.cranendonck.nl",
     "cyclus": "https://cyclusnv.nl",
     "dar": "https://afvalkalender.dar.nl",
@@ -83,7 +90,9 @@ SENSOR_COLLECTORS_OPZET = {
     "geertruidenberg": "https://afval.geertruidenberg.nl",
     "hvc": "https://inzamelkalender.hvcgroep.nl",
     "lingewaard": "https://afvalwijzer.lingewaard.nl",
-    "middelburg-vlissingen": "https://afvalwijzer.middelburgvlissingen.nl",
+    "middelburg": "https://afvalwijzer.middelburg.nl",
+    # Kept for existing entries; SPLIT_PROVIDERS raises a repair to replace it.
+    "middelburg-vlissingen": "https://afvalwijzer.vlissingen.nl",
     "mijnafvalzaken": "https://mijnafvalzaken.nl",
     "montfoort": "https://cyclusnv.nl",
     "offalkalinder": "https://www.offalkalinder.nl",
@@ -99,6 +108,7 @@ SENSOR_COLLECTORS_OPZET = {
     "suez": "https://inzamelwijzer.prezero.nl",
     "uithoorn": "https://cyclusnv.nl",
     "venray": "https://afvalkalender.venray.nl",
+    "vlissingen": "https://afvalwijzer.vlissingen.nl",
     "voorschoten": "https://afvalkalender.voorschoten.nl",
     "waalre": "https://afvalkalender.waalre.nl",
     "zrd": "https://www.zrd.nl",
@@ -154,12 +164,23 @@ SENSOR_COLLECTORS_XIMMIO_IDS = {
     "ximmio": "800bf8d7-6dd1-4490-ba9d-b419d6dc8a45",
 }
 
+# Providers that were split up, with their successors and the start of the postal
+# codes each successor serves. The postal code only preselects a successor.
+SPLIT_PROVIDERS = {
+    "middelburg-vlissingen": {
+        "middelburg": ("433", "434"),
+        "vlissingen": ("438",),
+    },
+}
+
 # Display names for the collector selection in the config flow, keyed by collector.
 # A collector missing here is shown under its key (tests/test_collector_labels.py
 # makes sure every selectable collector has one).
 COLLECTOR_LABELS = {
     "acv": "ACV",
     "afval3xbeter": "Afval3xBeter",
+    "afvalinfolijn": "Afvalinfolijn",
+    "afvalinzicht": "Afvalinzicht",
     "afvalstoffendienst": "Afvalstoffendienst",
     "afvalstoffendienstkalender": "Afvalstoffendienst kalender",
     "almere": "Almere",
@@ -171,6 +192,7 @@ COLLECTOR_LABELS = {
     "avri": "Avri",
     "bar": "BAR",
     "berkelland": "Berkelland",
+    "best": "Best",
     "blink": "Blink",
     "borsele": "Borsele",
     "breda": "Breda",
@@ -193,6 +215,7 @@ COLLECTOR_LABELS = {
     "lingewaard": "Lingewaard",
     "maassluis": "Maassluis",
     "meerlanden": "Meerlanden",
+    "middelburg": "Middelburg",
     "middelburg-vlissingen": "Middelburg-Vlissingen",
     "mijnafvalhulp": "Mijn Afvalhulp",
     "mijnafvalwijzer": "Mijn Afvalwijzer",
@@ -202,6 +225,7 @@ COLLECTOR_LABELS = {
     "montfoort": "Montfoort",
     "nijkerk": "Nijkerk",
     "offalkalinder": "Ôffalkalinder",
+    "oisterwijk": "Oisterwijk",
     "omrin": "Omrin",
     "oostzaan": "Oostzaan",
     "oudeijsselstreek": "Oude IJsselstreek",
@@ -228,6 +252,7 @@ COLLECTOR_LABELS = {
     "utrecht": "Utrecht",
     "venlo": "Venlo",
     "venray": "Venray",
+    "vlissingen": "Vlissingen",
     "voorschoten": "Voorschoten",
     "waalre": "Waalre",
     "waardlanden": "Waardlanden",

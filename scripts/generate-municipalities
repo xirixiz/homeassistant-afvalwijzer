@@ -25,6 +25,14 @@ TEST_DATA = ROOT / "tests" / "test_data.py"
 OUTPUT = ROOT / "custom_components" / "afvalwijzer" / "const" / "municipalities.py"
 PDOK_URL = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free"
 
+# Left the collector of their test address, and the new one isn't known or supported
+# yet. Keep in sync with tests/generate_municipality_list.py.
+WITHOUT_WORKING_COLLECTOR = {"Leiden"}
+
+# Which collector to offer when a municipality has test addresses for more than one.
+# Oosterhout: mijnafvalwijzer only has the first weeks of 2027.
+PREFERRED_COLLECTOR = {"Oosterhout": "afvalinzicht"}
+
 # Commented-out test addresses count too: they are still known-good addresses.
 ADDRESS_RE = re.compile(r'\{"provider":\s*"([^"]+)",\s*"postal_code":\s*"([^"]+)"')
 
@@ -58,8 +66,12 @@ def main() -> int:
     table: dict[str, set[str]] = {}
     for collector, code in rows:
         municipality = municipality_of.get(code.replace(" ", "").upper())
-        if municipality:
+        if municipality and municipality not in WITHOUT_WORKING_COLLECTOR:
             table.setdefault(municipality, set()).add(collector)
+
+    for name, collector in PREFERRED_COLLECTOR.items():
+        if collector in table.get(name, ()):
+            table[name] = {collector}
 
     ambiguous = {name: sorted(c) for name, c in table.items() if len(c) > 1}
     if ambiguous:
