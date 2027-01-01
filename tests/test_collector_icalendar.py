@@ -1,8 +1,7 @@
 """Tests for the iCalendar collector."""
 
-from datetime import datetime
-
 import pytest
+import requests
 
 from custom_components.afvalwijzer.collector import icalendar
 
@@ -38,17 +37,47 @@ def test_build_url_refuses_an_unknown_provider():
         icalendar._build_url("nonexistent", 2026, "1234AB", "5", "")
 
 
-def test_flow_downloads_the_calendar_of_this_year():
-    """The request is for the current year's calendar, and its events are parsed."""
+@pytest.mark.freeze_time("2026-11-05 12:00:00")
+def test_flow_downloads_the_calendar_of_this_and_next_year():
+    """Both calendars are requested, and an event in both is listed once."""
     session = FakeSession(FakeResponse(text=ICAL))
 
     result = _run(session, suffix="B")
 
     assert result == [{"type": "papier", "date": "2026-11-13"}]
-    year = datetime.today().year
     assert session.urls() == [
         f"https://afvalkalender.borsele.nl/afval/afvalkalender/{year}/1234AB-5B.ics"
+        for year in (2026, 2027)
     ]
+
+
+@pytest.mark.freeze_time("2026-12-28 12:00:00")
+def test_flow_includes_the_pickups_of_next_january():
+    """Late December also lists the pickups from next year's calendar."""
+    session = FakeSession(
+        FakeResponse(text=ICAL),
+        FakeResponse(text=ICAL.replace("20261113", "20270108")),
+    )
+
+    assert _run(session) == [
+        {"type": "papier", "date": "2026-11-13"},
+        {"type": "papier", "date": "2027-01-08"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "next_year",
+    [
+        FakeResponse(status_code=404),
+        FakeResponse(text=""),
+        requests.exceptions.ConnectionError(),
+    ],
+)
+def test_flow_keeps_this_year_when_next_year_is_unavailable(next_year):
+    """Next year's calendar may not be published yet."""
+    session = FakeSession(FakeResponse(text=ICAL), next_year)
+
+    assert _run(session) == [{"type": "papier", "date": "2026-11-13"}]
 
 
 def test_flow_with_an_empty_calendar_gives_no_pickups(caplog):
