@@ -190,7 +190,7 @@ This list is a guide: it is based on one or a few addresses per municipality. If
 | Meerssen | `rd4` |
 | Meierijstad | `mijnafvalwijzer` |
 | Meppel | `mijnafvalwijzer` |
-| Middelburg (Z.) | `middelburg-vlissingen` |
+| Middelburg (Z.) | `middelburg` |
 | Midden-Delfland | `avalex` |
 | Midden-Drenthe | `mijnafvalwijzer` |
 | Midden-Groningen | `mijnafvalwijzer` |
@@ -307,7 +307,7 @@ This list is a guide: it is based on one or a few addresses per municipality. If
 | Vijfheerenlanden | `waardlanden` |
 | Vlaardingen | `irado` |
 | Vlieland | Not supported |
-| Vlissingen | `middelburg-vlissingen` |
+| Vlissingen | `vlissingen` |
 | Voerendaal | `rd4` |
 | Voorne aan Zee | `reinis` |
 | Voorschoten | `voorschoten` |
