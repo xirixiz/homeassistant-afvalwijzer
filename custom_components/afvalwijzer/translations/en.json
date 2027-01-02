@@ -185,6 +185,25 @@
         }
       }
     },
+    "provider_deprecated": {
+      "title": "Waste provider {provider} was replaced by {new_provider}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Switch to {new_provider}",
+            "description": "`{provider}` was replaced by `{new_provider}`. Select Submit to switch {address} to `{new_provider}`. The address is checked first, and your sensors and their history are kept."
+          }
+        },
+        "error": {
+          "no_schedule": "The new provider has no collection schedule for your address, or can't be reached right now. Nothing was changed. Try again later."
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
+      }
+    },
     "unknown_address": {
       "title": "{provider} has no data for your address",
       "fix_flow": {

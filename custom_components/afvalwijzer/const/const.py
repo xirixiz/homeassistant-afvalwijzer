@@ -174,6 +174,15 @@ SPLIT_PROVIDERS = {
     },
 }
 
+# Providers that were replaced by another one, or are a second name for it. They are
+# not offered any more; existing entries keep working and get a repair to switch.
+DEPRECATED_PROVIDERS = {
+    "afvalstoffendienstkalender": "afvalstoffendienst",
+    "berkelland": "twentemilieu",
+    "suez": "prezero",
+    "westland": "hvc",
+}
+
 # Display names for the collector selection in the config flow, keyed by collector.
 # A collector missing here is shown under its key (tests/test_collector_labels.py
 # makes sure every selectable collector has one).

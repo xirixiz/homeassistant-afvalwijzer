@@ -21,6 +21,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 
 from .common.sensor_utils import address_label
 from .const.const import (
+    COLLECTOR_LABELS,
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
     CONF_EXCLUDE_LIST,
@@ -33,6 +34,7 @@ from .const.const import (
     DEFAULT_EXCLUDE_LIST,
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SHOW_FULL_TIMESTAMP,
+    DEPRECATED_PROVIDERS,
     DIFTAR_KEY,
     DOMAIN,
     ENTRY_DATA_KEYS,
@@ -176,6 +178,33 @@ def _update_split_provider_issue(hass: HomeAssistant, entry: ConfigEntry) -> Non
     )
 
 
+def _deprecated_provider_issue_id(entry: ConfigEntry) -> str:
+    return f"provider_deprecated_{entry.entry_id}"
+
+
+def _update_deprecated_provider_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Raise a repair while the entry uses a provider that was replaced."""
+    provider = entry.data.get(CONF_COLLECTOR)
+    if provider not in DEPRECATED_PROVIDERS:
+        ir.async_delete_issue(hass, DOMAIN, _deprecated_provider_issue_id(entry))
+        return
+
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _deprecated_provider_issue_id(entry),
+        data={"entry_id": entry.entry_id},
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="provider_deprecated",
+        translation_placeholders={
+            "address": address_label(dict(entry.data)),
+            "provider": COLLECTOR_LABELS[provider],
+            "new_provider": COLLECTOR_LABELS[DEPRECATED_PROVIDERS[provider]],
+        },
+    )
+
+
 def _unknown_address_issue_id(entry: ConfigEntry) -> str:
     return f"unknown_address_{entry.entry_id}"
 
@@ -241,6 +270,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _validate_required_config(effective_config)
     # Before the first refresh: the old provider may no longer return any data.
     _update_split_provider_issue(hass, entry)
+    _update_deprecated_provider_issue(hass, entry)
     _clear_unknown_address_issue_of_other_provider(hass, entry)
 
     coordinator = AfvalwijzerDataUpdateCoordinator(
@@ -329,6 +359,7 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up the repairs and the cache file when a config entry is removed."""
     ir.async_delete_issue(hass, DOMAIN, _split_provider_issue_id(entry))
+    ir.async_delete_issue(hass, DOMAIN, _deprecated_provider_issue_id(entry))
     ir.async_delete_issue(hass, DOMAIN, _unknown_address_issue_id(entry))
     try:
         await async_remove_cache(hass, entry.entry_id)

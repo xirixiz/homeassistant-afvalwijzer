@@ -10,6 +10,8 @@ from custom_components.afvalwijzer.config_flow import (
 from custom_components.afvalwijzer.const.const import (
     COLLECTOR_LABELS,
     CONF_COLLECTOR,
+    DEPRECATED_PROVIDERS,
+    SPLIT_PROVIDERS,
 )
 
 
@@ -34,13 +36,13 @@ def test_selector_is_searchable_and_shows_the_display_text():
 
 
 def test_every_collector_is_offered_under_its_display_name():
-    """All collectors stay selectable, except where the name would mislead."""
+    """All collectors stay selectable, except those that were replaced or split up."""
     not_offered = {
         key for key in ALL_COLLECTORS if COLLECTOR_LABELS[key] not in COLLECTOR_CHOICES
     }
 
-    assert not_offered == {"berkelland", "westland"}
-    assert all(_resolve_collector(COLLECTOR_LABELS[k]) == k for k in ALL_COLLECTORS)
+    assert not_offered == {*DEPRECATED_PROVIDERS, *SPLIT_PROVIDERS}
+    assert all(_resolve_collector(COLLECTOR_LABELS[k], k) == k for k in ALL_COLLECTORS)
     assert COLLECTOR_CHOICES["Cyclus NV"] == "cyclus"
     assert COLLECTOR_CHOICES["Súdwest-Fryslân"] == "sudwestfryslan"
 

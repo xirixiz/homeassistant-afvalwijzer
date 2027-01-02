@@ -48,6 +48,7 @@ from .const.const import (
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SEPARATE_CALENDARS,
     DEFAULT_SHOW_FULL_TIMESTAMP,
+    DEPRECATED_PROVIDERS,
     DOMAIN,
     ENTRY_DATA_KEYS,
     SENSOR_COLLECTORS_AFVALINFOLIJN,
@@ -69,6 +70,7 @@ from .const.const import (
     SENSOR_COLLECTORS_ROVA,
     SENSOR_COLLECTORS_STRAATBEELD,
     SENSOR_COLLECTORS_XIMMIO_IDS,
+    SPLIT_PROVIDERS,
 )
 from .const.municipalities import MUNICIPALITY_COLLECTORS
 
@@ -115,18 +117,18 @@ def _collector_choices() -> dict[str, str]:
     A municipality is listed with the collector that serves it (e.g. "Harderwijk
     (Omrin)"), so users can search on where they live. The collectors themselves
     stay selectable. A municipality named like its own collector (Amsterdam) is not
-    listed twice. Where another collector serves the municipality by now (Westland),
-    the collector with its name is left out, as people would pick that one.
+    listed twice. Collectors that were replaced or split up are left out.
     """
-    choices = {_collector_label(collector): collector for collector in ALL_COLLECTORS}
-    named_like = {text.casefold(): text for text in choices}
+    choices = {
+        _collector_label(collector): collector
+        for collector in ALL_COLLECTORS
+        if collector not in DEPRECATED_PROVIDERS and collector not in SPLIT_PROVIDERS
+    }
+    named_like = {text.casefold() for text in choices}
 
     for municipality, collector in MUNICIPALITY_COLLECTORS.items():
-        same_name = named_like.get(municipality.casefold())
-        if same_name and choices[same_name] == collector:
+        if municipality.casefold() in named_like:
             continue
-        if same_name:
-            del choices[same_name]
         choices[f"{municipality} ({_collector_label(collector)})"] = collector
     return choices
 
@@ -139,17 +141,20 @@ _CHOICES_CASEFOLD = {
 }
 
 
-def _resolve_collector(choice: str) -> str | None:
+def _resolve_collector(choice: str, current: str | None = None) -> str | None:
     """Return the collector for a dropdown entry, or None if it isn't a valid one.
 
-    Accepts the displayed text (case-insensitive) or the collector key itself.
+    Accepts the displayed text (case-insensitive) or the collector key itself. A
+    deprecated collector gives its replacement, unless the entry already uses it:
+    changing something else must not switch the collector, which the repair does.
     """
     choice = choice.strip().casefold()
-    if choice in _CHOICES_CASEFOLD:
-        return _CHOICES_CASEFOLD[choice]
-    if choice in ALL_COLLECTORS:
-        return choice
-    return None
+    collector = _CHOICES_CASEFOLD.get(choice)
+    if collector is None and choice in ALL_COLLECTORS:
+        collector = choice
+    if collector is None or collector == current:
+        return collector
+    return DEPRECATED_PROVIDERS.get(collector, collector)
 
 
 def _display_collector(value: str) -> str:
@@ -395,7 +400,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             typed_collector = str(user_input[CONF_COLLECTOR])
-            resolved = _resolve_collector(typed_collector)
+            resolved = _resolve_collector(typed_collector, current.get(CONF_COLLECTOR))
             cleaned = _clean_user_input(
                 {**user_input, CONF_COLLECTOR: resolved or typed_collector}
             )
