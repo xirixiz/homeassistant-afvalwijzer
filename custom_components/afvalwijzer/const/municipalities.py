@@ -162,6 +162,7 @@ MUNICIPALITY_COLLECTORS = {
     "Lansingerland": "mijnafvalwijzer",
     "Laren": "gad",
     "Leeuwarden": "omrin",
+    "Leiden": "leiden",
     "Leiderdorp": "mijnafvalwijzer",
     "Leidschendam-Voorburg": "avalex",
     "Lelystad": "hvc",

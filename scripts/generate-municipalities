@@ -27,7 +27,7 @@ PDOK_URL = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free"
 
 # Left the collector of their test address, and the new one isn't known or supported
 # yet. Keep in sync with tests/generate_municipality_list.py.
-WITHOUT_WORKING_COLLECTOR = {"Leiden"}
+WITHOUT_WORKING_COLLECTOR: set[str] = set()
 
 # Which collector to offer when a municipality has test addresses for more than one.
 # Oosterhout: mijnafvalwijzer only has the first weeks of 2027.

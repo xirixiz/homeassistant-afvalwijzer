@@ -104,7 +104,8 @@ def test_every_suggestion_is_a_provider():
     assert set(_NEW_PROVIDERS.values()) <= set(ALL_COLLECTORS)
     assert suggest_new_provider("4254CJ") == "breda"
     assert suggest_new_provider("5685AB") == "best"
-    assert suggest_new_provider("2318MD") is None
+    assert suggest_new_provider("2318MD") == "leiden"
+    assert suggest_new_provider("1234AB") is None
 
 
 async def test_an_unknown_address_raises_the_repair(hass):
