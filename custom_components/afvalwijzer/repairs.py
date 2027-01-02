@@ -24,6 +24,7 @@ from .common.sensor_utils import (
 )
 from .config_flow import ALL_COLLECTORS, unique_id_from
 from .const.const import (
+    COLLECTOR_LABELS,
     CONF_COLLECTOR,
     CONF_DIFTAR_CODE,
     CONF_DUO_CONTAINERS,
@@ -32,6 +33,7 @@ from .const.const import (
     CONF_STREET_NAME,
     CONF_SUFFIX,
     DEFAULT_DEFAULT_LABEL,
+    DEPRECATED_PROVIDERS,
     DOMAIN,
     SENSOR_COLLECTORS_MIJNAFVALWIJZER,
     SENSOR_COLLECTORS_RECYCLEAPP,
@@ -186,6 +188,49 @@ def _has_schedule(data: dict[str, Any], provider: str) -> bool:
     return bool(collector.waste_data_raw)
 
 
+class DeprecatedProviderRepairFlow(_SwitchProviderRepairFlow):
+    """Move an entry from a provider that was replaced to its replacement."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Start the flow; the input here is the issue, not an answer."""
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Ask for confirmation, and switch if the replacement knows the address."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        if entry is None:
+            return self.async_abort(reason="entry_not_found")
+
+        provider = entry.data[CONF_COLLECTOR]
+        if provider not in DEPRECATED_PROVIDERS:
+            # Already switched by reconfiguring the entry
+            return self.async_create_entry(data={})
+
+        new_provider = DEPRECATED_PROVIDERS[provider]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if await self.hass.async_add_executor_job(
+                _has_schedule, dict(entry.data), new_provider
+            ):
+                return await self._async_switch(entry, new_provider)
+            errors["base"] = "no_schedule"
+
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "address": address_label(dict(entry.data)),
+                "provider": COLLECTOR_LABELS[provider],
+                "new_provider": COLLECTOR_LABELS[new_provider],
+            },
+        )
+
+
 class UnknownAddressRepairFlow(_SwitchProviderRepairFlow):
     """Let the user choose a new provider when the current one dropped the address."""
 
@@ -223,7 +268,12 @@ class UnknownAddressRepairFlow(_SwitchProviderRepairFlow):
             chosen = suggest_new_provider(str(entry.data.get(CONF_POSTAL_CODE, "")))
 
         # RecycleApp is Belgian and needs a street name
-        excluded = {self._provider, *SPLIT_PROVIDERS, *SENSOR_COLLECTORS_RECYCLEAPP}
+        excluded = {
+            self._provider,
+            *SPLIT_PROVIDERS,
+            *DEPRECATED_PROVIDERS,
+            *SENSOR_COLLECTORS_RECYCLEAPP,
+        }
         return self.async_show_form(
             step_id="provider",
             data_schema=vol.Schema(
@@ -253,4 +303,6 @@ async def async_create_fix_flow(
     entry_id = str(data.get("entry_id", ""))
     if issue_id.startswith("unknown_address_"):
         return UnknownAddressRepairFlow(entry_id, str(data.get("provider", "")))
+    if issue_id.startswith("provider_deprecated_"):
+        return DeprecatedProviderRepairFlow(entry_id)
     return SplitProviderRepairFlow(entry_id)

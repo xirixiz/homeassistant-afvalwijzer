@@ -185,6 +185,25 @@
         }
       }
     },
+    "provider_deprecated": {
+      "title": "Afvalinzamelaar {provider} is vervangen door {new_provider}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Overstappen naar {new_provider}",
+            "description": "`{provider}` is vervangen door `{new_provider}`. Kies Verzenden om {address} over te zetten naar `{new_provider}`. Het adres wordt eerst gecontroleerd, en je sensoren en hun geschiedenis blijven behouden."
+          }
+        },
+        "error": {
+          "no_schedule": "De nieuwe afvalinzamelaar heeft geen ophaalschema voor je adres, of is nu niet bereikbaar. Er is niets gewijzigd. Probeer het later opnieuw."
+        },
+        "abort": {
+          "already_configured": "Dit adres is al geconfigureerd met de gekozen inzamelaar. Verwijder een van de twee configuraties.",
+          "entry_not_found": "Deze configuratie bestaat niet meer.",
+          "cannot_unload": "De configuratie kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
+        }
+      }
+    },
     "unknown_address": {
       "title": "{provider} heeft geen gegevens voor je adres",
       "fix_flow": {
