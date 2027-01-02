@@ -17,7 +17,11 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .collector.diftar import DiftarLoginError, get_diftar_data
+from .collector.diftar import (
+    DiftarLoginError,
+    DiftarNotAvailableError,
+    get_diftar_data,
+)
 from .common.main_functions import describe_request_error
 from .common.sensor_utils import address_key
 from .const.const import (
@@ -131,7 +135,7 @@ class DiftarCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
     async def _async_update_data(self) -> dict[str, Any] | None:
         """Log in and fetch the collections, if it is time to; never raises.
 
-        A rejected code drops the data, any other failure keeps the previous data.
+        A rejected code or an address without diftar drops the data, any other failure keeps the previous data.
         """
         if not self.is_due:
             self._wait_for_next_fetch()
@@ -152,6 +156,12 @@ class DiftarCoordinator(DataUpdateCoordinator[dict[str, Any] | None]):
             _LOGGER.warning(
                 "The diftar code was not accepted by mijnafvalwijzer.nl; "
                 "check it by reconfiguring the integration"
+            )
+            data = None
+        except DiftarNotAvailableError:
+            _LOGGER.warning(
+                "mijnafvalwijzer.nl has no diftar page for this address; check the "
+                "address, or remove the diftar code by reconfiguring the integration"
             )
             data = None
         except Exception as err:

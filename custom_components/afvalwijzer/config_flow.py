@@ -432,6 +432,8 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         suggested = current.copy()
         if user_input:
+            # A cleared code isn't in the input; don't bring back the stored one
+            suggested.pop(CONF_DIFTAR_CODE, None)
             suggested.update(user_input)
         suggested[CONF_COLLECTOR] = _display_collector(
             str(suggested.get(CONF_COLLECTOR, ""))

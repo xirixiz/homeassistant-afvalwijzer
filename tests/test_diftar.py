@@ -11,6 +11,7 @@ import requests
 
 from custom_components.afvalwijzer.collector.diftar import (
     DiftarLoginError,
+    DiftarNotAvailableError,
     get_diftar_data,
 )
 from custom_components.afvalwijzer.config_flow import (
@@ -40,6 +41,7 @@ from homeassistant.util import dt as dt_util
 from .fakes import FakeResponse, FakeSession
 
 CODE = "s3cret-code"
+PAGE = "https://www.mijnafvalwijzer.nl/nl/1234AB/1/diftar"
 TODAY = date(2026, 12, 30)
 GET_DIFTAR = "custom_components.afvalwijzer.coordinator_diftar.get_diftar_data"
 GETTER = "custom_components.afvalwijzer.collector.mijnafvalwijzer.get_waste_data_raw"
@@ -88,7 +90,7 @@ def _transactions(rows):
 
 def _session(transactions, login=None):
     return FakeSession(
-        FakeResponse(text="<html>"),
+        FakeResponse(text="<html>", url=PAGE),
         login or FakeResponse({"response": "OK"}),
         transactions,
     )
@@ -156,6 +158,15 @@ def test_a_rejected_code_is_a_login_error():
     with pytest.raises(DiftarLoginError):
         _get(session)
     assert len(session.calls) == 2
+
+
+def test_the_code_is_not_sent_for_an_address_without_diftar():
+    """The website redirects such an address to its home page."""
+    session = FakeSession(FakeResponse(url="https://www.mijnafvalwijzer.nl/"))
+
+    with pytest.raises(DiftarNotAvailableError):
+        _get(session)
+    assert len(session.calls) == 1
 
 
 def test_a_refused_transactions_request_is_an_error():
@@ -258,18 +269,25 @@ async def test_a_new_year_does_not_wait_for_the_interval(hass, freezer):
     assert coordinator.data["year"] == 2027
 
 
-async def test_a_rejected_code_warns_and_drops_the_count(hass, caplog):
-    """A wrong code doesn't log in at every refresh."""
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (DiftarLoginError, "diftar code was not accepted"),
+        (DiftarNotAvailableError, "has no diftar page for this address"),
+    ],
+)
+async def test_a_rejected_login_warns_and_drops_the_count(hass, caplog, error, message):
+    """A wrong code or address doesn't log in at every refresh."""
     coordinator = _coordinator(hass)
     coordinator.data = DATA
 
-    with patch(GET_DIFTAR, side_effect=DiftarLoginError) as fetch:
+    with patch(GET_DIFTAR, side_effect=error) as fetch:
         await coordinator.async_refresh()
         await coordinator.async_refresh()
 
     assert fetch.call_count == 1
     assert coordinator.data is None
-    assert "diftar code was not accepted" in caplog.text
+    assert message in caplog.text
     assert CODE not in caplog.text
 
 
@@ -437,6 +455,26 @@ async def test_reconfiguring_by_display_name_keeps_the_code(hass, choice):
     assert result["reason"] == "reconfigure_successful"
     assert entry.data[CONF_COLLECTOR] == "mijnafvalwijzer"
     assert entry.data[CONF_DIFTAR_CODE] == CODE
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_a_cleared_code_stays_cleared_after_an_error(hass):
+    """A typo in another field must not bring the stored code back into the form."""
+    form = await _entry(hass).start_reconfigure_flow(hass)
+
+    form = await hass.config_entries.flow.async_configure(
+        form["flow_id"],
+        {k: v for k, v in CONFIG.items() if k != CONF_DIFTAR_CODE}
+        | {CONF_POSTAL_CODE: "12"},
+    )
+
+    assert form["errors"] == {"base": "invalid_postal_code"}
+    shown = {
+        str(marker): (marker.description or {}).get("suggested_value")
+        for marker in form["data_schema"].schema
+    }
+    assert shown[CONF_POSTAL_CODE] == "12"
+    assert shown[CONF_DIFTAR_CODE] is None
 
 
 def _entry(hass):

@@ -26,6 +26,10 @@ class DiftarLoginError(Exception):
     """The website didn't accept the diftar code."""
 
 
+class DiftarNotAvailableError(Exception):
+    """The website has no diftar page for the address."""
+
+
 def _build_url(postal_code: str, house_number: str, suffix: str) -> str:
     parts = [format_postal_code(postal_code), str(house_number).strip()]
     if suffix := (suffix or "").strip():
@@ -83,8 +87,9 @@ def get_diftar_data(
 ) -> dict[str, Any]:
     """Return the restafval collections of this year.
 
-    Raises DiftarLoginError when the code is not accepted, ValueError for an answer
-    that can't be read and a requests exception when a request fails.
+    Raises DiftarNotAvailableError when the address has no diftar page,
+    DiftarLoginError when the code is not accepted, ValueError for an answer that
+    can't be read and a requests exception when a request fails.
     """
     session = session or requests.Session()
 
@@ -92,6 +97,9 @@ def get_diftar_data(
     url = _build_url(postal_code, house_number, suffix)
     response = session.get(url, timeout=timeout, verify=verify)
     response.raise_for_status()
+    # Without a diftar page for the address, the website redirects to its home page
+    if not response.url.rstrip("/").endswith("/diftar"):
+        raise DiftarNotAvailableError
 
     response = session.post(
         f"{_BASE_URL}/site/diftarlogin",
