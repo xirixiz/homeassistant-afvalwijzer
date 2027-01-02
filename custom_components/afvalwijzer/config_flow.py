@@ -11,11 +11,24 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
+from .common.duo_containers import parse_duo_containers
 from .const.const import (
+    COLLECTOR_LABELS,
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DIFTAR_CODE,
+    CONF_DUO_CONTAINERS,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
@@ -29,12 +42,14 @@ from .const.const import (
     CONF_SUFFIX,
     DEFAULT_CALENDAR_SHOW_COLLECTOR,
     DEFAULT_DEFAULT_LABEL,
+    DEFAULT_DUO_CONTAINERS,
     DEFAULT_ENABLE_CALENDAR,
     DEFAULT_EXCLUDE_LIST,
     DEFAULT_INCLUDE_TODAY,
     DEFAULT_SEPARATE_CALENDARS,
     DEFAULT_SHOW_FULL_TIMESTAMP,
     DOMAIN,
+    ENTRY_DATA_KEYS,
     SENSOR_COLLECTORS_AFVALINFOLIJN,
     SENSOR_COLLECTORS_AMSTERDAM,
     SENSOR_COLLECTORS_BURGERPORTAAL,
@@ -55,11 +70,14 @@ from .const.const import (
     SENSOR_COLLECTORS_STRAATBEELD,
     SENSOR_COLLECTORS_XIMMIO_IDS,
 )
+from .const.municipalities import MUNICIPALITY_COLLECTORS
 
 _POSTAL_CODE_BE_RE = re.compile(r"^\d{4}$")
 _POSTAL_CODE_NL_RE = re.compile(r"^\d{4}\s?[A-Za-z]{2}$")
 
 _RECONFIGURE_STEP_ID = "reconfigure"
+
+_DIFTAR_CODE_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 ALL_COLLECTORS = sorted(
     {
@@ -85,7 +103,89 @@ ALL_COLLECTORS = sorted(
     }
 )
 
-COLLECTOR_SCHEMA = vol.Schema({vol.Required(CONF_COLLECTOR): vol.In(ALL_COLLECTORS)})
+
+def _collector_label(collector: str) -> str:
+    """Return the displayed text of a collector."""
+    return COLLECTOR_LABELS.get(collector, collector)
+
+
+def _collector_choices() -> dict[str, str]:
+    """Return the dropdown entries: display text -> collector.
+
+    A municipality is listed with the collector that serves it (e.g. "Harderwijk
+    (Omrin)"), so users can search on where they live. The collectors themselves
+    stay selectable. A municipality named like its own collector (Amsterdam) is not
+    listed twice. Where another collector serves the municipality by now (Westland),
+    the collector with its name is left out, as people would pick that one.
+    """
+    choices = {_collector_label(collector): collector for collector in ALL_COLLECTORS}
+    named_like = {text.casefold(): text for text in choices}
+
+    for municipality, collector in MUNICIPALITY_COLLECTORS.items():
+        same_name = named_like.get(municipality.casefold())
+        if same_name and choices[same_name] == collector:
+            continue
+        if same_name:
+            del choices[same_name]
+        choices[f"{municipality} ({_collector_label(collector)})"] = collector
+    return choices
+
+
+COLLECTOR_CHOICES = _collector_choices()
+# Also the collectors that are not offered: existing entries can still have them.
+_CHOICES_CASEFOLD = {
+    **{_collector_label(key).casefold(): key for key in ALL_COLLECTORS},
+    **{text.casefold(): key for text, key in COLLECTOR_CHOICES.items()},
+}
+
+
+def _resolve_collector(choice: str) -> str | None:
+    """Return the collector for a dropdown entry, or None if it isn't a valid one.
+
+    Accepts the displayed text (case-insensitive) or the collector key itself.
+    """
+    choice = choice.strip().casefold()
+    if choice in _CHOICES_CASEFOLD:
+        return _CHOICES_CASEFOLD[choice]
+    if choice in ALL_COLLECTORS:
+        return choice
+    return None
+
+
+def _display_collector(value: str) -> str:
+    """Return the text to show for a stored collector key or an unresolved entry."""
+    return _collector_label(value) if value in ALL_COLLECTORS else value
+
+
+def _collector_selector(*, blank: bool = False) -> SelectSelector:
+    """Return a searchable dropdown with all municipalities and collectors.
+
+    With blank, an empty entry comes first, so nothing is preselected (otherwise the
+    frontend picks the first collector).
+
+    custom_value is on because Home Assistant only offers type-to-search then, so
+    the steps must reject anything that isn't a listed entry (invalid_collector).
+    """
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[
+                *([SelectOptionDict(value="", label="")] if blank else []),
+                *(
+                    SelectOptionDict(value=text, label=text)
+                    for text in COLLECTOR_CHOICES
+                ),
+            ],
+            mode=SelectSelectorMode.DROPDOWN,
+            custom_value=True,  # allows to properly search while typing in the dropdown
+            multiple=False,
+            sort=True,
+        )
+    )
+
+
+COLLECTOR_SCHEMA = vol.Schema(
+    {vol.Required(CONF_COLLECTOR): _collector_selector(blank=True)}
+)
 
 
 def _address_schema_for(collector: str | None) -> vol.Schema:
@@ -99,26 +199,36 @@ def _address_schema_for(collector: str | None) -> vol.Schema:
     if collector in SENSOR_COLLECTORS_RECYCLEAPP:
         schema_dict[vol.Required(CONF_STREET_NAME)] = cv.string
 
+    if collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER:
+        schema_dict[vol.Optional(CONF_DIFTAR_CODE)] = _DIFTAR_CODE_SELECTOR
+
     schema_dict[vol.Optional(CONF_FRIENDLY_NAME, default="")] = cv.string
 
     return vol.Schema(schema_dict)
 
 
 def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
-    """Return a schema for reconfiguration, pre-filled with current values."""
-    collector = current.get(CONF_COLLECTOR, "")
+    """Return a schema for reconfiguration.
+
+    The frontend leaves a cleared field out of the submitted form. The optional
+    fields therefore default to empty; the form shows their current values as
+    suggested values. With the current value as default it could not be cleared.
+    """
+    # The form holds the displayed text, not the collector
+    collector = _resolve_collector(str(current.get(CONF_COLLECTOR, "")))
 
     schema_dict: dict[vol.Marker, Any] = {
-        vol.Required(CONF_COLLECTOR, default=current.get(CONF_COLLECTOR, "")): vol.In(
-            ALL_COLLECTORS
-        ),
+        vol.Required(
+            CONF_COLLECTOR,
+            default=_collector_label(current.get(CONF_COLLECTOR, "")),
+        ): _collector_selector(),
         vol.Required(
             CONF_POSTAL_CODE, default=current.get(CONF_POSTAL_CODE, "")
         ): cv.string,
         vol.Required(
             CONF_HOUSE_NUMBER, default=current.get(CONF_HOUSE_NUMBER, "")
         ): cv.string,
-        vol.Optional(CONF_SUFFIX, default=current.get(CONF_SUFFIX, "")): cv.string,
+        vol.Optional(CONF_SUFFIX, default=""): cv.string,
     }
 
     if collector in SENSOR_COLLECTORS_RECYCLEAPP:
@@ -126,9 +236,11 @@ def _reconfigure_schema_for(current: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_STREET_NAME, default=current.get(CONF_STREET_NAME, ""))
         ] = cv.string
 
-    schema_dict[
-        vol.Optional(CONF_FRIENDLY_NAME, default=current.get(CONF_FRIENDLY_NAME, ""))
-    ] = cv.string
+    if collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER:
+        # No default: the frontend leaves out a cleared field, which removes the code.
+        schema_dict[vol.Optional(CONF_DIFTAR_CODE)] = _DIFTAR_CODE_SELECTOR
+
+    schema_dict[vol.Optional(CONF_FRIENDLY_NAME, default="")] = cv.string
 
     return vol.Schema(schema_dict)
 
@@ -181,7 +293,13 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             import_data[CONF_INCLUDE_TODAY] = not import_data[CONF_EXCLUDE_PICKUP_TODAY]
 
         cleaned = _clean_user_input(import_data)
-        options = _clean_options_input(import_data)
+        options = _clean_options_input(
+            {
+                key: value
+                for key, value in import_data.items()
+                if key not in ENTRY_DATA_KEYS
+            }
+        )
 
         collector = str(cleaned.get(CONF_COLLECTOR, ""))
         postal_code = str(cleaned.get(CONF_POSTAL_CODE, ""))
@@ -192,7 +310,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ) or not self._validate_house_number(house_number):
             return self.async_abort(reason="invalid_address")
 
-        await self.async_set_unique_id(_unique_id_from(cleaned))
+        await self.async_set_unique_id(unique_id_from(cleaned))
         self._abort_if_unique_id_configured()
 
         return self.async_create_entry(
@@ -209,11 +327,15 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self._collector = str(user_input[CONF_COLLECTOR])
-            return await self.async_step_address()
-        return self.async_show_form(
-            step_id="user", data_schema=COLLECTOR_SCHEMA, errors=errors
-        )
+            collector = _resolve_collector(str(user_input[CONF_COLLECTOR]))
+            if collector is None:
+                errors[CONF_COLLECTOR] = "invalid_collector"
+            else:
+                self._collector = collector
+                return await self.async_step_address()
+
+        schema = self.add_suggested_values_to_schema(COLLECTOR_SCHEMA, user_input or {})
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     async def async_step_address(
         self,
@@ -236,7 +358,7 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             elif not self._validate_house_number(house_number):
                 errors["base"] = "invalid_house_number"
             else:
-                await self.async_set_unique_id(_unique_id_from(cleaned))
+                await self.async_set_unique_id(unique_id_from(cleaned))
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(title="Afvalwijzer", data=cleaned)
 
@@ -272,20 +394,26 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            cleaned = _clean_user_input(user_input)
+            typed_collector = str(user_input[CONF_COLLECTOR])
+            resolved = _resolve_collector(typed_collector)
+            cleaned = _clean_user_input(
+                {**user_input, CONF_COLLECTOR: resolved or typed_collector}
+            )
 
             postal_code = str(cleaned[CONF_POSTAL_CODE])
             house_number = str(cleaned[CONF_HOUSE_NUMBER])
             collector = str(cleaned[CONF_COLLECTOR])
 
-            if not self._validate_postal_code(postal_code, collector):
+            if resolved is None:
+                errors[CONF_COLLECTOR] = "invalid_collector"
+            elif not self._validate_postal_code(postal_code, collector):
                 errors["base"] = "invalid_postal_code"
             elif not self._validate_house_number(house_number):
                 errors["base"] = "invalid_house_number"
             else:
                 assert self._reconfigure_entry is not None
 
-                new_unique_id = _unique_id_from(cleaned)
+                new_unique_id = unique_id_from(cleaned)
                 await self.async_set_unique_id(new_unique_id)
                 if self._reconfigure_entry.unique_id != new_unique_id:
                     # Abort if another entry already covers this address
@@ -304,7 +432,12 @@ class AfvalwijzerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         suggested = current.copy()
         if user_input:
+            # A cleared code isn't in the input; don't bring back the stored one
+            suggested.pop(CONF_DIFTAR_CODE, None)
             suggested.update(user_input)
+        suggested[CONF_COLLECTOR] = _display_collector(
+            str(suggested.get(CONF_COLLECTOR, ""))
+        )
 
         schema = self.add_suggested_values_to_schema(
             _reconfigure_schema_for(suggested), suggested
@@ -338,14 +471,22 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
             except ValueError:
                 pass
 
+            try:
+                parse_duo_containers(user_input.get(CONF_DUO_CONTAINERS))
+            except ValueError:
+                errors[CONF_DUO_CONTAINERS] = "invalid_duo_containers"
+
             if not errors:
                 cleaned = _clean_options_input(user_input)
                 result = self.async_create_entry(title="", data=cleaned)
                 return result
 
-        current = dict(self._config_entry.options)
+        # After an error, show what was submitted instead of the stored options.
+        current = {**self._config_entry.options, **(user_input or {})}
         include_today = bool(current.get(CONF_INCLUDE_TODAY, DEFAULT_INCLUDE_TODAY))
 
+        # The text fields don't default to their current value: the frontend leaves a
+        # cleared field out of the submitted form, so the old value would come back.
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -360,11 +501,22 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
                 ): cv.boolean,
                 vol.Optional(
                     CONF_DEFAULT_LABEL,
-                    default=current.get(CONF_DEFAULT_LABEL, DEFAULT_DEFAULT_LABEL),
+                    default=DEFAULT_DEFAULT_LABEL,
                 ): cv.string,
                 vol.Optional(
                     CONF_EXCLUDE_LIST,
-                    default=current.get(CONF_EXCLUDE_LIST, DEFAULT_EXCLUDE_LIST),
+                    default=DEFAULT_EXCLUDE_LIST,
+                ): cv.string,
+                vol.Optional(
+                    CONF_DUO_CONTAINERS,
+                    # Not the current value: the frontend leaves a cleared field out
+                    # of the submitted form, so the old value would come back.
+                    default=DEFAULT_DUO_CONTAINERS,
+                    description={
+                        "suggested_value": (user_input or current).get(
+                            CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS
+                        )
+                    },
                 ): cv.string,
                 vol.Optional(
                     CONF_ENABLE_CALENDAR,
@@ -385,6 +537,7 @@ class AfvalwijzerOptionsFlow(config_entries.OptionsFlow):
             }
         )
 
+        schema = self.add_suggested_values_to_schema(schema, current)
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
 
@@ -401,6 +554,14 @@ def _clean_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     street_name_raw = str(cleaned.get(CONF_STREET_NAME, ""))
     cleaned[CONF_STREET_NAME] = street_name_raw.strip()
 
+    # Only store a code that is used: not an empty one, nor after switching collector.
+    diftar_code = str(cleaned.pop(CONF_DIFTAR_CODE, None) or "").strip()
+    collector = cleaned.get(CONF_COLLECTOR)
+    if diftar_code and (
+        collector is None or collector in SENSOR_COLLECTORS_MIJNAFVALWIJZER
+    ):
+        cleaned[CONF_DIFTAR_CODE] = diftar_code
+
     return cleaned
 
 
@@ -410,6 +571,10 @@ def _clean_options_input(options_input: dict[str, Any]) -> dict[str, Any]:
 
     exclude_list_raw = str(cleaned.get(CONF_EXCLUDE_LIST, DEFAULT_EXCLUDE_LIST))
     cleaned[CONF_EXCLUDE_LIST] = exclude_list_raw.lower()
+
+    cleaned[CONF_DUO_CONTAINERS] = str(
+        cleaned.get(CONF_DUO_CONTAINERS, DEFAULT_DUO_CONTAINERS) or ""
+    ).strip()
 
     default_label_raw = str(cleaned.get(CONF_DEFAULT_LABEL, DEFAULT_DEFAULT_LABEL))
     cleaned[CONF_DEFAULT_LABEL] = default_label_raw.strip() or DEFAULT_DEFAULT_LABEL
@@ -421,7 +586,7 @@ def _clean_options_input(options_input: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-def _unique_id_from(cleaned: dict[str, Any]) -> str:
+def unique_id_from(cleaned: dict[str, Any]) -> str:
     """Return a unique ID based on collector and address."""
     collector = str(cleaned.get(CONF_COLLECTOR, "")).strip()
     postal_code = str(cleaned.get(CONF_POSTAL_CODE, "")).strip()

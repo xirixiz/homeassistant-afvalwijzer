@@ -185,6 +185,25 @@ def test_parse_splits_combined_types_and_sorts_by_date():
     ]
 
 
+def test_parse_oisterwijk_fractions():
+    """Regression test for #828: the "-O" suffix is not a second waste type."""
+    data = [
+        {"collectionDate": "2027-01-06T00:00:00.000Z", "fraction": "PMD-O"},
+        {"collectionDate": "2027-01-08T00:00:00.000Z", "fraction": "GFT-O"},
+        {"collectionDate": "2027-01-12T00:00:00.000Z", "fraction": "KERSTBO"},
+        {"collectionDate": "2027-01-15T00:00:00.000Z", "fraction": "REST-O"},
+        {"collectionDate": "2027-01-29T00:00:00.000Z", "fraction": "PAPIER-O"},
+    ]
+
+    assert burgerportaal._parse_waste_data_raw(data, "5059AV") == [
+        {"type": "pmd", "date": "2027-01-06"},
+        {"type": "gft", "date": "2027-01-08"},
+        {"type": "kerstbomen", "date": "2027-01-12"},
+        {"type": "restafval", "date": "2027-01-15"},
+        {"type": "papier", "date": "2027-01-29"},
+    ]
+
+
 @pytest.mark.parametrize(
     "item",
     [

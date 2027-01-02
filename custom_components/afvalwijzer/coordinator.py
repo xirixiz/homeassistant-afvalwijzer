@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 import logging
 from typing import Any
@@ -12,9 +13,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .collector.main_collector import MainCollector
+from .common.errors import UnknownAddressError
 from .const.const import (
     CONF_COLLECTOR,
     CONF_DEFAULT_LABEL,
+    CONF_DUO_CONTAINERS,
     CONF_EXCLUDE_LIST,
     CONF_EXCLUDE_PICKUP_TODAY,
     CONF_HOUSE_NUMBER,
@@ -57,6 +60,9 @@ async def async_remove_cache(hass: HomeAssistant, entry_id: str) -> None:
 
 class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching Afvalwijzer data."""
+
+    # Called with whether the provider knows the address, when its answer tells.
+    on_address_known: Callable[[bool], None] | None = None
 
     def __init__(
         self, hass: HomeAssistant, config: dict[str, Any], entry_id: str
@@ -120,6 +126,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 CONF_HOUSE_NUMBER,
                 CONF_SUFFIX,
                 CONF_STREET_NAME,
+                CONF_DUO_CONTAINERS,
             )
         )
 
@@ -144,6 +151,8 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return self.data
 
             self._apply_data(data)
+            if data.get("waste_data_raw"):
+                self._report_address_known(True)
 
             # Save to cache
             cache_payload = {
@@ -153,6 +162,7 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     CONF_COLLECTOR: self.config.get(CONF_COLLECTOR),
                     CONF_SUFFIX: self.config.get(CONF_SUFFIX),
                     CONF_STREET_NAME: self.config.get(CONF_STREET_NAME),
+                    CONF_DUO_CONTAINERS: self.config.get(CONF_DUO_CONTAINERS),
                 },
                 "fetched_at": dt_util.utcnow().isoformat(),
                 "data": data,
@@ -163,6 +173,8 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return data
         except Exception as err:
             self._record_refresh_result(success=False)
+            if isinstance(err, UnknownAddressError):
+                self._report_address_known(False)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
     def _record_refresh_result(self, *, success: bool) -> None:
@@ -178,6 +190,10 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         retry = RETRY_INTERVALS[min(self._failed_refreshes, len(RETRY_INTERVALS) - 1)]
         self._failed_refreshes += 1
         self.update_interval = min(retry, UPDATE_INTERVAL)
+
+    def _report_address_known(self, known: bool) -> None:
+        if self.on_address_known is not None:
+            self.on_address_known(known)
 
     def _has_schedule(self) -> bool:
         """Return True if a non-empty schedule was fetched or loaded from the cache."""
@@ -203,7 +219,10 @@ class AfvalwijzerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 exclude_pickup_today=self.config.get(CONF_EXCLUDE_PICKUP_TODAY),
                 exclude_list=self.config.get(CONF_EXCLUDE_LIST),
                 default_label=self.config.get(CONF_DEFAULT_LABEL),
+                duo_containers=self.config.get(CONF_DUO_CONTAINERS) or "",
             )
+        except UnknownAddressError:
+            raise
         except Exception as err:
             raise UpdateFailed(f"Collector initialization failed: {err}") from err
 

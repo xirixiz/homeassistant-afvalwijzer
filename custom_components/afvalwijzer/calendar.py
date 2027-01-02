@@ -11,7 +11,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util, slugify
 
+from .common.duo_containers import safe_parse_duo_containers
 from .common.sensor_utils import (
+    RESERVED_SENSOR_KIND_KEYS,
     address_key,
     build_device_info,
     icon_for_waste_type,
@@ -21,6 +23,7 @@ from .common.sensor_utils import (
 from .const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
+    CONF_DUO_CONTAINERS,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_SEPARATE_CALENDARS,
@@ -43,17 +46,38 @@ _LEGACY_UNIQUE_ID = "afvalwijzer_calendar_filtered"
 _ABBREVIATIONS = {"gft", "pmd", "kca"}
 
 
-def _display_type(waste_type: str) -> str:
-    """Return a human-friendly display name for a waste type."""
+def _display_type(
+    waste_type: str,
+    duo_names: dict[str, str] | None = None,
+    translations: dict | None = None,
+) -> str:
+    """Return a human-friendly display name for a waste type.
+
+    Uses the name of a duo container, or else the integration's translated sensor
+    name when one exists for the type (e.g. "restafval" -> "Residual waste" in
+    English). Otherwise falls back to the raw provider name.
+    """
     name = waste_type.strip()
+    if duo_names and name.lower() in duo_names:
+        return duo_names[name.lower()]
+    if isinstance(translations, dict):
+        key = name.lower().replace(" ", "_").replace("-", "_")
+        if key not in RESERVED_SENSOR_KIND_KEYS:
+            translated = translations.get(key, {}).get("name")
+            if isinstance(translated, str) and translated:
+                return translated
     if name.lower() in _ABBREVIATIONS:
         return name.upper()
     return name.capitalize()
 
 
-def _summary(config, waste_types) -> str:
+def _summary(config, waste_types, translations: dict | None = None) -> str:
     """Build an event summary, prefixed with the collector name unless disabled."""
-    text = ", ".join(_display_type(wt) for wt in waste_types)
+    duo_names = {
+        d.key: d.name
+        for d in safe_parse_duo_containers(config.get(CONF_DUO_CONTAINERS))
+    }
+    text = ", ".join(_display_type(wt, duo_names, translations) for wt in waste_types)
     if not bool(
         config.get(CONF_CALENDAR_SHOW_COLLECTOR, DEFAULT_CALENDAR_SHOW_COLLECTOR)
     ):
@@ -277,7 +301,11 @@ class _AfvalwijzerCalendarBase(CalendarEntity):
         for event_date, waste_type in upcoming_events:
             if event_date == next_event_date and waste_type not in types_on_next_date:
                 types_on_next_date.append(waste_type)
-        summary_text = _summary(self.coordinator.config, types_on_next_date)
+        summary_text = _summary(
+            self.coordinator.config,
+            types_on_next_date,
+            getattr(self.coordinator, "sensor_translations", None),
+        )
 
         return CalendarEvent(
             summary=summary_text,
@@ -303,7 +331,11 @@ class _AfvalwijzerCalendarBase(CalendarEntity):
             end = start + timedelta(days=1)
 
             if start_date.date() <= start <= end_date.date():
-                summary_text = _summary(self.coordinator.config, [waste_type])
+                summary_text = _summary(
+                    self.coordinator.config,
+                    [waste_type],
+                    getattr(self.coordinator, "sensor_translations", None),
+                )
 
                 events.append(
                     CalendarEvent(

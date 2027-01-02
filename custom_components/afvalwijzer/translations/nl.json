@@ -5,7 +5,7 @@
         "title": "Configureer Afvalwijzer",
         "description": "Stel de Afvalwijzer-integratie in.",
         "data": {
-          "provider": "Collector (bijv. mijnafvalwijzer)"
+          "provider": "Gemeente of collector"
         }
       },
       "address": {
@@ -16,23 +16,32 @@
           "house_number": "Huisnummer",
           "suffix": "Huisnummer toevoeging",
           "street_name": "Straatnaam",
-          "friendly_name": "Vriendelijke naam (optioneel)"
+          "friendly_name": "Vriendelijke naam (optioneel)",
+          "diftar_code": "Diftar-code (optioneel)"
+        },
+        "data_description": {
+          "diftar_code": "Alleen voor gemeenten met diftar: de toegangscode die je gebruikt op de Diftar-pagina van mijnafvalwijzer.nl. Voegt een sensor toe met het aantal ledigingen van restafval dit jaar."
         }
       },
       "reconfigure": {
         "title": "Afvalwijzer herconfigureren",
         "description": "Pas de adresgegevens voor deze Afvalwijzer-configuratie aan.",
         "data": {
-          "provider": "Collector",
+          "provider": "Gemeente of collector",
           "postal_code": "Postcode",
           "house_number": "Huisnummer",
           "suffix": "Huisnummer toevoeging",
           "street_name": "Straatnaam",
-          "friendly_name": "Vriendelijke naam (optioneel)"
+          "friendly_name": "Vriendelijke naam (optioneel)",
+          "diftar_code": "Diftar-code (optioneel)"
+        },
+        "data_description": {
+          "diftar_code": "Alleen voor gemeenten met diftar: de toegangscode die je gebruikt op de Diftar-pagina van mijnafvalwijzer.nl. Voegt een sensor toe met het aantal ledigingen van restafval dit jaar."
         }
       }
     },
     "error": {
+      "invalid_collector": "Kies een gemeente of collector uit de lijst",
       "invalid_postal_code": "Ongeldig postcode formaat",
       "invalid_house_number": "Huisnummer moet numeriek zijn"
     },
@@ -51,12 +60,19 @@
           "show_full_timestamp": "Volledige datum en tijd tonen",
           "include_today": "Ophalen van vandaag meenemen",
           "default_label": "Standaard label wanneer geen data bekend is",
+          "duo_containers": "Duo-containers",
           "exclude_list": "Afvaltypes uitsluiten",
           "enable_calendar": "Kalender inschakelen",
           "separate_calendars": "Maak een aparte kalender per afvaltype",
           "calendar_show_collector": "Toon de naam van de ophaaldienst in kalenderafspraken"
+        },
+        "data_description": {
+          "duo_containers": "Containers met twee afvaltypes, als naam:type1+type2, gescheiden door komma's. Voorbeeld: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leeg laten om uit te zetten."
         }
       }
+    },
+    "error": {
+      "invalid_duo_containers": "Ongeldige duo-containers. Gebruik naam:type1+type2, gescheiden door komma's, waarbij elk afvaltype één keer voorkomt. Een container kan niet de naam van een ingebouwde sensor hebben, zoals today."
     }
   },
   "entity": {
@@ -135,6 +151,9 @@
       },
       "geen": {
         "name": "Geen"
+      },
+      "diftar": {
+        "name": "Ledigingen restafval dit jaar"
       }
     },
     "calendar": {
@@ -143,6 +162,49 @@
       },
       "type_calendar": {
         "name": "{type} Kalender"
+      }
+    }
+  },
+  "issues": {
+    "provider_split": {
+      "title": "Afvalinzamelaar {provider} is opgesplitst",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Kies de nieuwe afvalinzamelaar",
+            "description": "De afvalinzamelaar `{provider}` is opgesplitst: elke gemeente heeft nu een eigen afvalkalender. Kies de gemeente voor {address}. Je sensoren en hun geschiedenis blijven behouden.",
+            "data": {
+              "provider": "Gemeente"
+            }
+          }
+        },
+        "abort": {
+          "already_configured": "Dit adres is al geconfigureerd met de gekozen inzamelaar. Verwijder een van de twee configuraties.",
+          "entry_not_found": "Deze configuratie bestaat niet meer.",
+          "cannot_unload": "De configuratie kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
+        }
+      }
+    },
+    "unknown_address": {
+      "title": "{provider} heeft geen gegevens voor je adres",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Kies de nieuwe afvalinzamelaar",
+            "description": "`{provider}` heeft geen ophaalschema voor {address}. Waarschijnlijk is je gemeente overgestapt naar een andere afvalinzamelaar. Kies de nieuwe; als die bekend is, staat hij al ingevuld. Het adres wordt eerst gecontroleerd, en je sensoren en hun geschiedenis blijven behouden.\n\nStaat je inzamelaar er niet bij? Dan wordt die mogelijk nog niet ondersteund. Klopt het adres niet? Sluit dit dan en herconfigureer de integratie.",
+            "data": {
+              "provider": "Afvalinzamelaar"
+            }
+          }
+        },
+        "error": {
+          "no_schedule": "Deze inzamelaar heeft geen ophaalschema voor je adres, of is nu niet bereikbaar."
+        },
+        "abort": {
+          "already_configured": "Dit adres is al geconfigureerd met de gekozen inzamelaar. Verwijder een van de twee configuraties.",
+          "entry_not_found": "Deze configuratie bestaat niet meer.",
+          "cannot_unload": "De configuratie kon niet worden gestopt. Herstart Home Assistant en probeer het opnieuw."
+        }
       }
     }
   }

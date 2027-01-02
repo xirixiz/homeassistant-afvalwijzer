@@ -5,7 +5,7 @@
         "title": "Configure Afvalwijzer",
         "description": "Set up your Afvalwijzer integration.",
         "data": {
-          "provider": "Collector (e.g. mijnafvalwijzer)"
+          "provider": "Municipality or collector"
         }
       },
       "address": {
@@ -16,23 +16,32 @@
           "house_number": "House number",
           "suffix": "House number suffix",
           "street_name": "Street name",
-          "friendly_name": "Friendly name (optional)"
+          "friendly_name": "Friendly name (optional)",
+          "diftar_code": "Diftar code (optional)"
+        },
+        "data_description": {
+          "diftar_code": "Only for municipalities with diftar: the access code you use on the Diftar page of mijnafvalwijzer.nl. Adds a sensor with the number of residual waste collections this year."
         }
       },
       "reconfigure": {
         "title": "Reconfigure Afvalwijzer",
         "description": "Update the address details for this Afvalwijzer configuration.",
         "data": {
-          "provider": "Collector",
+          "provider": "Municipality or collector",
           "postal_code": "Postal code",
           "house_number": "House number",
           "suffix": "House number suffix",
           "street_name": "Street name",
-          "friendly_name": "Friendly name (optional)"
+          "friendly_name": "Friendly name (optional)",
+          "diftar_code": "Diftar code (optional)"
+        },
+        "data_description": {
+          "diftar_code": "Only for municipalities with diftar: the access code you use on the Diftar page of mijnafvalwijzer.nl. Adds a sensor with the number of residual waste collections this year."
         }
       }
     },
     "error": {
+      "invalid_collector": "Choose a municipality or collector from the list",
       "invalid_postal_code": "Invalid postal code format",
       "invalid_house_number": "House number must be numeric"
     },
@@ -51,12 +60,19 @@
           "show_full_timestamp": "Show full timestamp",
           "include_today": "Include today's pickup",
           "default_label": "Default label when no data is available",
+          "duo_containers": "Duo containers",
           "exclude_list": "Waste type exclude list",
           "enable_calendar": "Enable calendar",
           "separate_calendars": "Create a separate calendar per waste type",
           "calendar_show_collector": "Show collector name in calendar events"
+        },
+        "data_description": {
+          "duo_containers": "Containers holding two waste types, as name:type1+type2, comma separated. Example: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leave empty to turn off."
         }
       }
+    },
+    "error": {
+      "invalid_duo_containers": "Invalid duo containers. Use name:type1+type2, comma separated, with every waste type used once. A container can't have the name of a built-in sensor, such as today."
     }
   },
   "entity": {
@@ -135,6 +151,9 @@
       },
       "geen": {
         "name": "None"
+      },
+      "diftar": {
+        "name": "Residual waste collections this year"
       }
     },
     "calendar": {
@@ -143,6 +162,49 @@
       },
       "type_calendar": {
         "name": "{type} Calendar"
+      }
+    }
+  },
+  "issues": {
+    "provider_split": {
+      "title": "Waste provider {provider} was split up",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Choose the new waste provider",
+            "description": "The waste provider `{provider}` was split up: each municipality now has its own. Choose the municipality for {address}. Your sensors and their history are kept.",
+            "data": {
+              "provider": "Municipality"
+            }
+          }
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
+      }
+    },
+    "unknown_address": {
+      "title": "{provider} has no data for your address",
+      "fix_flow": {
+        "step": {
+          "provider": {
+            "title": "Choose the new waste provider",
+            "description": "`{provider}` has no collection schedule for {address}. Your municipality has probably switched to another waste provider. Choose the new one; if it is known, it is already filled in. The address is checked first, and your sensors and their history are kept.\n\nIs your provider not listed? Then it may not be supported yet. Is the address wrong? Then close this and reconfigure the integration.",
+            "data": {
+              "provider": "Waste provider"
+            }
+          }
+        },
+        "error": {
+          "no_schedule": "This provider has no collection schedule for your address, or can't be reached right now."
+        },
+        "abort": {
+          "already_configured": "This address is already configured with the chosen provider. Remove one of the two configurations.",
+          "entry_not_found": "This configuration no longer exists.",
+          "cannot_unload": "The configuration could not be unloaded. Restart Home Assistant and try again."
+        }
       }
     }
   }

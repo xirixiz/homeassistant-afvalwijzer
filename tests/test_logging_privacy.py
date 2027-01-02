@@ -31,6 +31,7 @@ ADDRESS_NAMES = {
     "street_name",
     "address",
     "zipcode",
+    "diftar_code",
 }
 # Calls that describe an error without its message.
 SAFE_WRAPPERS = {"describe_request_error", "type"}
