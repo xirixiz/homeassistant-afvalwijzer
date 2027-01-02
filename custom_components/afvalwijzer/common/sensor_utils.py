@@ -156,7 +156,7 @@ def build_device_info(config: dict[str, Any]) -> DeviceInfo:
 
 # entity.sensor.* also carries HA entity-name translations for these sensor
 # kinds; they must never match as if they were waste-type text.
-_RESERVED_SENSOR_KIND_KEYS = frozenset(
+RESERVED_SENSOR_KIND_KEYS = frozenset(
     {
         "today",
         "tomorrow",
@@ -194,7 +194,7 @@ def translated_type_list(
         safe_part = part.lower().replace(" ", "_").replace("-", "_")
         translation = (
             {}
-            if safe_part in _RESERVED_SENSOR_KIND_KEYS
+            if safe_part in RESERVED_SENSOR_KIND_KEYS
             else sensor_translations.get(safe_part, {})
         )
         translated_parts.append(translation.get("name", part))

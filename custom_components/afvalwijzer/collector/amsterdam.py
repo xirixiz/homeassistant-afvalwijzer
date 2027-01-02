@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
+import re
 from typing import Any
 
 import requests
@@ -24,6 +25,9 @@ _USER_AGENT = "Afvalwijzer (+https://github.com/xirixiz/homeassistant-afvalwijze
 
 # Amsterdam collects plastic together with the rest waste.
 _TYPE_ALIASES = {"plastic": "pmd-restafval"}
+
+# A listed pickup date: 23-1, 05-11-26 or 05-11-2026.
+_DATE_RE = re.compile(r"(?<![\w-])\d{1,2}-\d{1,2}(?:-(?:\d{4}|\d{2}))?(?![\w-])")
 
 WEEKDAY_MAP: dict[str, int] = {
     "maandag": 1,
@@ -69,7 +73,8 @@ def _parse_date(date_str: str, today: datetime) -> datetime | None:
 def _date_in_future(
     dates_list: list[datetime], current_date: datetime
 ) -> list[datetime]:
-    return [d for d in dates_list if d > current_date]
+    """Drop past dates. Today's pickup is kept for the whole collection day."""
+    return [d for d in dates_list if d.date() >= current_date.date()]
 
 
 def _calculate_day_delta(
@@ -131,17 +136,30 @@ def _generate_dates_for_year(
     return dates
 
 
-def _is_first_of_month_frequency(frequency: str) -> bool:
-    """Check if the frequency means the first matching weekday of each month."""
-    return frequency.strip().lower().replace(" ", "") == "1evandemaand"
+def _monthly_occurrences(frequency: str) -> list[int]:
+    """Return which matching weekdays of the month are meant, if any.
+
+    "2e van de maand" gives [2], "1e en 3e van de maand" gives [1, 3].
+    """
+    compact = frequency.lower().replace(" ", "")
+    if "vandemaand" not in compact:
+        return []
+    return [int(n) for n in re.findall(r"(?<!\d)([1-5])e", compact)]
 
 
-def _generate_first_weekday_dates_for_year(
-    week_day: int, today: datetime
+def _week_parity(frequency: str) -> str | None:
+    """Return "even" or "oneven" for a frequency in even or odd weeks."""
+    match = re.search(r"\b(?:on)?even\b", frequency.lower())
+    return match.group() if match else None
+
+
+def _generate_monthly_dates_for_year(
+    week_day: int, today: datetime, occurrence: int = 1
 ) -> list[datetime]:
-    """Generate the first matching weekday of each month for roughly one year.
+    """Generate the nth matching weekday of each month for roughly one year.
 
-    Today's pickup is kept for the whole collection day.
+    Months without a 5th such weekday are skipped. Today's pickup is kept for the
+    whole collection day.
     """
     dates: list[datetime] = []
     for month_offset in range(13):
@@ -149,7 +167,9 @@ def _generate_first_weekday_dates_for_year(
         month = (today.month - 1 + month_offset) % 12 + 1
         first_of_month = datetime(year, month, 1)
         day_delta = (week_day - first_of_month.isoweekday()) % 7
-        dates.append(first_of_month + timedelta(days=day_delta))
+        date = first_of_month + timedelta(days=day_delta, weeks=occurrence - 1)
+        if date.month == month:
+            dates.append(date)
     return [d for d in dates if d.date() >= today.date()]
 
 
@@ -263,22 +283,27 @@ def _process_collection_dates(item: dict[str, Any], today: datetime) -> list[dat
             future_dates.extend(_generate_dates_for_year(day_delta, 1, today))
             continue
 
-        if _is_first_of_month_frequency(frequency):
-            future_dates.extend(_generate_first_weekday_dates_for_year(week_day, today))
+        if occurrences := _monthly_occurrences(frequency):
+            for occurrence in occurrences:
+                future_dates.extend(
+                    _generate_monthly_dates_for_year(week_day, today, occurrence)
+                )
             continue
 
-        if "week" in frequency or "weken" in frequency:
-            frequency_clean = (
-                frequency.replace(" weken", "").replace(" week", "").strip()
+        if parity := _week_parity(frequency):
+            day_delta = _calculate_day_delta(week_day, today, parity)
+            future_dates.extend(
+                _generate_dates_for_year(day_delta, 2, today, parity == "even")
             )
-            day_delta = _calculate_day_delta(week_day, today, frequency_clean)
-            is_even = frequency_clean == "even"
-            future_dates.extend(_generate_dates_for_year(day_delta, 2, today, is_even))
             continue
 
-        date_strings = (
-            frequency.replace(" ", ".").replace("./", "").replace(".", ",").split(",")
-        )
+        # Explicit dates. For "om de 4 weken" they are listed in the remark.
+        remark = item.get("afvalwijzerAfvalkalenderOpmerking") or ""
+        date_strings = _DATE_RE.findall(frequency) or _DATE_RE.findall(remark)
+        if not date_strings:
+            _LOGGER.warning(
+                "AMSTERDAM: No collection dates found for frequency: %s", frequency
+            )
         dates: list[datetime] = []
         for date_str in date_strings:
             parsed = _parse_date(date_str, today)

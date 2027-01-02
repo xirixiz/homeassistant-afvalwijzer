@@ -11,8 +11,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util, slugify
 
+from .common.duo_containers import safe_parse_duo_containers
 from .common.sensor_utils import (
-    _RESERVED_SENSOR_KIND_KEYS,
+    RESERVED_SENSOR_KIND_KEYS,
     address_key,
     build_device_info,
     icon_for_waste_type,
@@ -22,6 +23,7 @@ from .common.sensor_utils import (
 from .const.const import (
     CONF_CALENDAR_SHOW_COLLECTOR,
     CONF_COLLECTOR,
+    CONF_DUO_CONTAINERS,
     CONF_ENABLE_CALENDAR,
     CONF_EXCLUDE_LIST,
     CONF_SEPARATE_CALENDARS,
@@ -44,17 +46,23 @@ _LEGACY_UNIQUE_ID = "afvalwijzer_calendar_filtered"
 _ABBREVIATIONS = {"gft", "pmd", "kca"}
 
 
-def _display_type(waste_type: str, translations: dict | None = None) -> str:
+def _display_type(
+    waste_type: str,
+    duo_names: dict[str, str] | None = None,
+    translations: dict | None = None,
+) -> str:
     """Return a human-friendly display name for a waste type.
 
-    Uses the integration's translated sensor name when one exists for the
-    type (e.g. "restafval" -> "Residual waste" in English), otherwise falls
-    back to the raw provider name.
+    Uses the name of a duo container, or else the integration's translated sensor
+    name when one exists for the type (e.g. "restafval" -> "Residual waste" in
+    English). Otherwise falls back to the raw provider name.
     """
     name = waste_type.strip()
+    if duo_names and name.lower() in duo_names:
+        return duo_names[name.lower()]
     if isinstance(translations, dict):
         key = name.lower().replace(" ", "_").replace("-", "_")
-        if key not in _RESERVED_SENSOR_KIND_KEYS:
+        if key not in RESERVED_SENSOR_KIND_KEYS:
             translated = translations.get(key, {}).get("name")
             if isinstance(translated, str) and translated:
                 return translated
@@ -65,7 +73,11 @@ def _display_type(waste_type: str, translations: dict | None = None) -> str:
 
 def _summary(config, waste_types, translations: dict | None = None) -> str:
     """Build an event summary, prefixed with the collector name unless disabled."""
-    text = ", ".join(_display_type(wt, translations) for wt in waste_types)
+    duo_names = {
+        d.key: d.name
+        for d in safe_parse_duo_containers(config.get(CONF_DUO_CONTAINERS))
+    }
+    text = ", ".join(_display_type(wt, duo_names, translations) for wt in waste_types)
     if not bool(
         config.get(CONF_CALENDAR_SHOW_COLLECTOR, DEFAULT_CALENDAR_SHOW_COLLECTOR)
     ):

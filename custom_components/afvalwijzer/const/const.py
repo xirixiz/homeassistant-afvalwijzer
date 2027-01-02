@@ -2,7 +2,7 @@
 
 API = "api"
 NAME = "afvalwijzer"
-VERSION = "2026.1027"
+VERSION = "2027.1001"
 
 ISSUE_URL = "https://github.com/xirixiz/homeassistant-afvalwijzer/issues"
 
@@ -23,6 +23,7 @@ SENSOR_COLLECTORS_BURGERPORTAAL = {
     "groningen": "452048812597326549",
     "moerdijk": "452048812597352613",
     "nijkerk": "138204213565304094",
+    "oisterwijk": "452048812597339353",
     "rmn": "138204213564933597",
     "tilburg": "452048812597339353",
     "utrecht": "452048812597339479",
@@ -79,6 +80,7 @@ SENSOR_COLLECTORS_OPZET = {
     "afvalstoffendienst": "https://afvalstoffendienst.nl",
     "afvalstoffendienstkalender": "https://afvalstoffendienst.nl",
     "berkelland": "https://afvalkalender.gemeenteberkelland.nl",
+    "best": "https://afvalkalender.gemeentebest.nl",
     "cranendonck": "https://afvalkalender.cranendonck.nl",
     "cyclus": "https://cyclusnv.nl",
     "dar": "https://afvalkalender.dar.nl",
@@ -88,7 +90,9 @@ SENSOR_COLLECTORS_OPZET = {
     "geertruidenberg": "https://afval.geertruidenberg.nl",
     "hvc": "https://inzamelkalender.hvcgroep.nl",
     "lingewaard": "https://afvalwijzer.lingewaard.nl",
-    "middelburg-vlissingen": "https://afvalwijzer.middelburgvlissingen.nl",
+    "middelburg": "https://afvalwijzer.middelburg.nl",
+    # Kept for existing entries; SPLIT_PROVIDERS raises a repair to replace it.
+    "middelburg-vlissingen": "https://afvalwijzer.vlissingen.nl",
     "mijnafvalzaken": "https://mijnafvalzaken.nl",
     "montfoort": "https://cyclusnv.nl",
     "offalkalinder": "https://www.offalkalinder.nl",
@@ -104,6 +108,7 @@ SENSOR_COLLECTORS_OPZET = {
     "suez": "https://inzamelwijzer.prezero.nl",
     "uithoorn": "https://cyclusnv.nl",
     "venray": "https://afvalkalender.venray.nl",
+    "vlissingen": "https://afvalwijzer.vlissingen.nl",
     "voorschoten": "https://afvalkalender.voorschoten.nl",
     "waalre": "https://afvalkalender.waalre.nl",
     "zrd": "https://www.zrd.nl",
@@ -159,6 +164,104 @@ SENSOR_COLLECTORS_XIMMIO_IDS = {
     "ximmio": "800bf8d7-6dd1-4490-ba9d-b419d6dc8a45",
 }
 
+# Providers that were split up, with their successors and the start of the postal
+# codes each successor serves. The postal code only preselects a successor.
+SPLIT_PROVIDERS = {
+    "middelburg-vlissingen": {
+        "middelburg": ("433", "434"),
+        "vlissingen": ("438",),
+    },
+}
+
+# Display names for the collector selection in the config flow, keyed by collector.
+# A collector missing here is shown under its key (tests/test_collector_labels.py
+# makes sure every selectable collector has one).
+COLLECTOR_LABELS = {
+    "acv": "ACV",
+    "afval3xbeter": "Afval3xBeter",
+    "afvalinfolijn": "Afvalinfolijn",
+    "afvalinzicht": "Afvalinzicht",
+    "afvalstoffendienst": "Afvalstoffendienst",
+    "afvalstoffendienstkalender": "Afvalstoffendienst kalender",
+    "almere": "Almere",
+    "alphenaandenrijn": "Alphen aan den Rijn",
+    "amsterdam": "Amsterdam",
+    "areareiniging": "Area Reiniging",
+    "assen": "Assen",
+    "avalex": "Avalex",
+    "avri": "Avri",
+    "bar": "BAR",
+    "berkelland": "Berkelland",
+    "best": "Best",
+    "blink": "Blink",
+    "borsele": "Borsele",
+    "breda": "Breda",
+    "circulus": "Circulus",
+    "cranendonck": "Cranendonck",
+    "cyclus": "Cyclus NV",
+    "dar": "DAR",
+    "deafvalapp": "DeAfvalApp",
+    "defryskemarren": "De Fryske Marren",
+    "denhaag": "Den Haag",
+    "edam-volendam": "Edam-Volendam",
+    "gad": "GAD",
+    "geertruidenberg": "Geertruidenberg",
+    "goes": "Goes",
+    "goirle": "Goirle",
+    "groningen": "Groningen",
+    "hellendoorn": "Hellendoorn",
+    "hvc": "HVC",
+    "irado": "Irado",
+    "lingewaard": "Lingewaard",
+    "maassluis": "Maassluis",
+    "meerlanden": "Meerlanden",
+    "middelburg": "Middelburg",
+    "middelburg-vlissingen": "Middelburg-Vlissingen",
+    "mijnafvalhulp": "Mijn Afvalhulp",
+    "mijnafvalwijzer": "Mijn Afvalwijzer",
+    "mijnafvalzaken": "Mijnafvalzaken",
+    "moerdijk": "Moerdijk",
+    "montferland": "Montferland",
+    "montfoort": "Montfoort",
+    "nijkerk": "Nijkerk",
+    "offalkalinder": "Ôffalkalinder",
+    "oisterwijk": "Oisterwijk",
+    "omrin": "Omrin",
+    "oostzaan": "Oostzaan",
+    "oudeijsselstreek": "Oude IJsselstreek",
+    "peelenmaas": "Peel en Maas",
+    "prezero": "PreZero",
+    "purmerend": "Purmerend",
+    "rad": "RAD",
+    "rd4": "RD4",
+    "recycleapp": "RecycleApp",
+    "reinis": "Reinis",
+    "rmn": "RMN",
+    "rova": "ROVA",
+    "rwm": "RWM",
+    "saver": "Saver",
+    "schouwen-duiveland": "Schouwen-Duiveland",
+    "sliedrecht": "Sliedrecht",
+    "spaarnelanden": "Spaarnelanden",
+    "straatbeeld": "Straatbeeld (Drimmelen)",
+    "sudwestfryslan": "Súdwest-Fryslân",
+    "suez": "Suez",
+    "tilburg": "Tilburg",
+    "twentemilieu": "Twente Milieu",
+    "uithoorn": "Uithoorn",
+    "utrecht": "Utrecht",
+    "venlo": "Venlo",
+    "venray": "Venray",
+    "vlissingen": "Vlissingen",
+    "voorschoten": "Voorschoten",
+    "waalre": "Waalre",
+    "waardlanden": "Waardlanden",
+    "westland": "Westland",
+    "woerden": "Woerden",
+    "ximmio": "Ximmio",
+    "zrd": "ZRD",
+}
+
 CONF_COLLECTOR = "provider"
 CONF_FRIENDLY_NAME = "friendly_name"
 CONF_POSTAL_CODE = "postal_code"
@@ -169,10 +272,22 @@ CONF_EXCLUDE_PICKUP_TODAY = "exclude_pickup_today"
 CONF_DEFAULT_LABEL = "default_label"
 CONF_EXCLUDE_LIST = "exclude_list"
 CONF_INCLUDE_TODAY = "include_today"
+CONF_DUO_CONTAINERS = "duo_containers"
 CONF_SHOW_FULL_TIMESTAMP = "show_full_timestamp"
 CONF_ENABLE_CALENDAR = "enable_calendar"
 CONF_SEPARATE_CALENDARS = "separate_calendars"
 CONF_CALENDAR_SHOW_COLLECTOR = "calendar_show_collector"
+
+# What belongs in the data of an entry. Options override the data, so a provider or
+# address in the options would undo every later change of it.
+ENTRY_DATA_KEYS = (
+    CONF_COLLECTOR,
+    CONF_POSTAL_CODE,
+    CONF_HOUSE_NUMBER,
+    CONF_SUFFIX,
+    CONF_STREET_NAME,
+    CONF_FRIENDLY_NAME,
+)
 
 DEFAULT_INCLUDE_TODAY = True
 DEFAULT_SHOW_FULL_TIMESTAMP = True
@@ -181,6 +296,7 @@ DEFAULT_SEPARATE_CALENDARS = False
 DEFAULT_CALENDAR_SHOW_COLLECTOR = True
 DEFAULT_DEFAULT_LABEL = "geen"
 DEFAULT_EXCLUDE_LIST = ""
+DEFAULT_DUO_CONTAINERS = ""
 
 SENSOR_PREFIX = "afvalwijzer_"
 SENSOR_ICON = "mdi:recycle"

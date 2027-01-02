@@ -15,12 +15,13 @@ _Component to integrate with the following providers/communities._
 This custom component tries to support as much as possible, but there are some municipalities which we can't support at this time.
 
 - Haaksbergen
-- Landsmeer
 - Schiermonnikoog
 - Vlieland
 - Weert
 
 ## Supported waste collectors
+
+Not sure which provider to pick? Look up your municipality in [MUNICIPALITIES.md](MUNICIPALITIES.md).
 
 | Provider                       | Remark / source                  |
 | -------------------------------| -------------------------------- |
@@ -37,6 +38,7 @@ This custom component tries to support as much as possible, but there are some m
 | Avalex                         | ximmio                           |
 | Avri                           | ximmio                           |
 | BAR                            | burgerportaal                    |
+| Best                           | opzet                            |
 | Blink                          | ximmio                           |
 | Borsele                        | icalendar                        |
 | Breda                          | burgerportaal                    |
@@ -65,7 +67,7 @@ This custom component tries to support as much as possible, but there are some m
 | Maassluis                      | klikogroep                       |
 | Meerlanden                     | ximmio                           |
 | Meppel                         |                                  |
-| Middelburg-Vlissingen          | opzet                            |
+| Middelburg                     | opzet                            |
 | Mijn Afvalwijzer               |                                  |
 | Mijnafvalzaken                 | opzet                            |
 | Moerdijk                       | burgerportaal                    |
@@ -73,6 +75,7 @@ This custom component tries to support as much as possible, but there are some m
 | Montfoort                      | opzet                            |
 | Nijkerk                        |                                  |
 | Ôffalkalinder                  | opzet                            |
+| Oisterwijk                     | burgerportaal                    |
 | Omrin                          |                                  |
 | Oostzaan                       | ximmio                           |
 | Oude IJsselstreek              | klikogroep                       |
@@ -98,6 +101,7 @@ This custom component tries to support as much as possible, but there are some m
 | Utrecht                        | burgerportaal                    |
 | Venlo                          | ximmio                           |
 | Venray                         |                                  |
+| Vlissingen                     | opzet                            |
 | Voorschoten                    | opzet                            |
 | Waalre                         |                                  |
 | Waardlanden                    |                                  |
@@ -339,6 +343,14 @@ For local development, the helper scripts, and the release process, see
 
 ## Installation
 
+### Installation via the Marketplace (recommended)
+
+On Home Assistant 2026.11 or newer, use the built-in Marketplace:
+
+1. In Home Assistant, open **Settings** and select **Marketplace**.
+2. Search for `Afvalwijzer` and install it.
+3. Continue with the [configuration](#configuration).
+
 ### Manual Installation
 
 1. Navigate to your Home Assistant configuration directory (where your `configuration.yaml` is located).
@@ -362,6 +374,8 @@ config_flow.py
 
 ### Installation via HACS
 
+On Home Assistant 2026.10 or older, use HACS:
+
 1. Ensure HACS is installed in your Home Assistant setup. If not, follow
    the [HACS installation guide](https://hacs.xyz/docs/setup/download).
 2. Open the HACS panel in Home Assistant.
@@ -383,6 +397,29 @@ config_flow.py
 
 After completing the config flow, the integration will dynamically create sensors for waste collection dates based on
 your chosen provider.
+
+### Duo containers
+
+Some providers (for example Tilburg, Goirle and BAR through `burgerportaal`) have containers that hold two waste types
+that are collected on the same day, such as residual waste + GFT. By default the integration creates one sensor per
+waste type, so a duo container gets two sensors with the same date.
+
+To get one sensor per container, set **Duo containers** under the integration's **Configure** options, as
+`name:type1+type2`, separated by commas:
+
+```
+Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd
+```
+
+- The waste types are the ones the integration creates sensors for, so check the sensor names of your address first.
+  For Tilburg these are `rest`, `gfte`, `papier` and `pmd`.
+- Each container gets one sensor, dated to the next pickup of either of its two types, with a `waste_types` attribute
+  listing the two types. The two original sensors are no longer created.
+- The `today`, `tomorrow`, `day_after_tomorrow` and `next_type` sensors and the calendar show the container name.
+  The container is known as the lowercase name in the `exclude_list`.
+- A waste type can be part of one container only. Leave the option empty to turn it off.
+- Don't give a container the name of a built-in sensor, such as `today`, or of another waste type at your address, such
+  as `pmd`.
 
 ---
 
