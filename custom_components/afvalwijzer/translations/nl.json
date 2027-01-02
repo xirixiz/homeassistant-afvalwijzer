@@ -67,7 +67,7 @@
           "calendar_show_collector": "Toon de naam van de ophaaldienst in kalenderafspraken"
         },
         "data_description": {
-          "duo_containers": "Containers met twee afvaltypes, als naam:type1+type2, gescheiden door komma's. Voorbeeld: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leeg laten om uit te zetten."
+          "duo_containers": "Containers met twee afvaltypes, als naam:type1+type2, gescheiden door komma's. Voorbeeld: Restafval/GFT:restafval+gft, Papier/PMD:papier+pmd. Leeg laten om uit te zetten."
         }
       }
     },

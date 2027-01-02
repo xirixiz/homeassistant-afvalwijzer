@@ -8,7 +8,7 @@ container.
 Format (the ``duo_containers`` option): comma separated entries of
 ``name:type1+type2``, for example::
 
-    Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd
+    Restafval/GFT:restafval+gft, Papier/PMD:papier+pmd
 
 The waste types are the ones the integration produces (after renaming and
 splitting), in lowercase. Without the option nothing changes.
