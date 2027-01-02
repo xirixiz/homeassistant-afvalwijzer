@@ -239,6 +239,71 @@ def test_calendar_next_event_leaves_out_collector_name_when_disabled():
     assert event.summary == "GFT, Papier"
 
 
+_EN_TRANSLATIONS = {
+    "gft": {"name": "Organic waste (GFT)"},
+    "papier": {"name": "Paper"},
+    "restafval": {"name": "Residual waste"},
+    "today": {"name": "Collected today"},
+}
+
+
+@pytest.mark.asyncio
+async def test_calendar_events_use_translated_waste_type_names():
+    """Event titles use the translated waste-type name when one exists."""
+    mock_data = _mock_coordinator(
+        raw=[
+            {"type": "restafval", "date": "2026-07-09"},
+            {"type": "pmd", "date": "2026-07-10"},
+        ],
+        config=_NO_COLLECTOR_CONFIG,
+    )
+    mock_data.sensor_translations = _EN_TRANSLATIONS
+
+    calendar = AfvalwijzerCalendar(mock_data, "test_entry_id")
+    events = await calendar.async_get_events(
+        None, datetime(2026, 7, 1), datetime(2026, 7, 31)
+    )
+
+    # "pmd" has no translation, so it keeps the abbreviation fallback.
+    assert [event.summary for event in events] == ["Residual waste", "PMD"]
+
+
+@pytest.mark.freeze_time("2026-11-05T12:00:00Z")
+def test_calendar_next_event_uses_translated_waste_type_names():
+    """The next-event state joins translated names and keeps the collector prefix."""
+    today = date.today().isoformat()
+    mock_data = _mock_coordinator(
+        raw=[
+            {"type": "gft", "date": today},
+            {"type": "papier", "date": today},
+        ],
+        config={"include_today": True, "provider": "mijnafvalwijzer"},
+    )
+    mock_data.sensor_translations = _EN_TRANSLATIONS
+
+    event = AfvalwijzerCalendar(mock_data, "test_entry_id").event
+
+    assert event is not None
+    assert event.summary == "Mijnafvalwijzer: Organic waste (GFT), Paper"
+
+
+@pytest.mark.asyncio
+async def test_calendar_events_do_not_translate_reserved_sensor_keys():
+    """A waste type that matches a reserved sensor key is not translated."""
+    mock_data = _mock_coordinator(
+        raw=[{"type": "today", "date": "2026-07-09"}],
+        config=_NO_COLLECTOR_CONFIG,
+    )
+    mock_data.sensor_translations = _EN_TRANSLATIONS
+
+    calendar = AfvalwijzerCalendar(mock_data, "test_entry_id")
+    events = await calendar.async_get_events(
+        None, datetime(2026, 7, 1), datetime(2026, 7, 31)
+    )
+
+    assert [event.summary for event in events] == ["Today"]
+
+
 def test_remove_legacy_calendar_cleans_up_pre_2026_1018_orphan():
     """Anyone updating straight from 2026.1017 has an orphan under the old global unique_id."""
     registry = MagicMock()

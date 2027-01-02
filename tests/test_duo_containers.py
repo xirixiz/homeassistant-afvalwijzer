@@ -402,3 +402,15 @@ async def test_a_repair_keeps_the_container_sensor_of_an_entry_that_is_not_loade
     assert registry.async_get(old.entity_id).unique_id == make_unique_id(
         new_data, "restafval/gft"
     )
+
+
+def test_event_summary_prefers_the_duo_name_over_a_translation():
+    """A name the user chose isn't translated; the other types are."""
+    config = {CONF_DUO_CONTAINERS: DUOS, CONF_CALENDAR_SHOW_COLLECTOR: False}
+    translations = {
+        "restafval/gft": {"name": "Wrong"},
+        "restafval": {"name": "Residual waste"},
+    }
+
+    assert _summary(config, ["restafval/gft"], translations) == "Restafval/GFT"
+    assert _summary(config, ["restafval"], translations) == "Residual waste"
