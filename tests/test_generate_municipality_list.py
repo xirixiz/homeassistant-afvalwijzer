@@ -13,8 +13,11 @@ def test_every_test_address_is_read_and_names_a_real_provider():
     assert {address["provider"] for address in addresses} <= set(ALL_COLLECTORS)
 
 
-def test_render_lists_each_kind_of_municipality():
+def test_render_lists_each_kind_of_municipality(monkeypatch):
     """Providers are listed once, and exceptions are spelled out."""
+    monkeypatch.setattr(
+        "tests.generate_municipality_list.WITHOUT_WORKING_PROVIDER", {"Leiden"}
+    )
     covered = {
         "Súdwest-Fryslân": [("sudwestfryslan", "8601AA")],
         "'s-Hertogenbosch": [("afvalstoffendienst", "5222AA")] * 2,

@@ -63,6 +63,7 @@ Not sure which provider to pick? Look up your municipality in [MUNICIPALITIES.md
 | HVC                            | opzet                            |
 | Irado                          |                                  |
 | Land van Cuijk                 | deafvalapp                       |
+| Leiden                         | burgerportaal                    |
 | Lingewaard                     | opzet                            |
 | Maassluis                      | klikogroep                       |
 | Meerlanden                     | ximmio                           |
