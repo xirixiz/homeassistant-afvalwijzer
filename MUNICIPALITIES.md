@@ -169,7 +169,7 @@ This list is a guide: it is based on one or a few addresses per municipality. If
 | Lansingerland | `mijnafvalwijzer` |
 | Laren (NH.) | `gad` |
 | Leeuwarden | `omrin` |
-| Leiden | No working provider at the moment |
+| Leiden | `leiden` |
 | Leiderdorp | `mijnafvalwijzer` |
 | Leidschendam-Voorburg | `avalex` |
 | Lelystad | `hvc` |
