@@ -31,16 +31,16 @@ from custom_components.afvalwijzer.repairs import _known_sensor_types, _migrate_
 from custom_components.afvalwijzer.sensor_provider import ProviderSensor
 from homeassistant.helpers import entity_registry as er
 
-DUOS = "Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd"
+DUOS = "Restafval/GFT:restafval+gft, Papier/PMD:papier+pmd"
 
 # What the Burgerportaal collector yields for Tilburg: both halves of a duo
 # fraction on the same date, plus a single container.
 RAW = [
-    {"type": "rest", "date": "2026-12-15"},
-    {"type": "gfte", "date": "2026-12-15"},
+    {"type": "restafval", "date": "2026-12-15"},
+    {"type": "gft", "date": "2026-12-15"},
     {"type": "papier", "date": "2026-12-22"},
     {"type": "pmd", "date": "2026-12-22"},
-    {"type": "gfte", "date": "2026-12-29"},
+    {"type": "gft", "date": "2026-12-29"},
     {"type": "kerstbo", "date": "2026-12-20"},
 ]
 
@@ -78,9 +78,9 @@ def test_empty_value_means_no_duo_containers():
 
 def test_parses_names_and_lowercases_types():
     """Parses names and lowercases types."""
-    containers = parse_duo_containers("Restafval/GFT:Rest+GFTE")
+    containers = parse_duo_containers("Restafval/GFT:Restafval+GFT")
 
-    assert containers == [DuoContainer("Restafval/GFT", ("rest", "gfte"))]
+    assert containers == [DuoContainer("Restafval/GFT", ("restafval", "gft"))]
     assert containers[0].key == "restafval/gft"
 
 
@@ -96,17 +96,17 @@ def test_parses_several_containers():
     "value",
     [
         "no-colon",
-        ":rest+gfte",
+        ":restafval+gft",
         "Name:rest",
-        "Name:rest+gfte+pmd",
+        "Name:restafval+gft+pmd",
         "Name:rest+rest",
-        "A:rest+gfte, B:rest+pmd",  # rest used twice
-        "A:rest+gfte, a:pmd+papier",  # same name twice
-        "rest:rest+gfte",  # name equals one of its own types
-        "A:rest+gfte, gfte:pmd+papier",  # name equals another container's type
-        "Today:rest+gfte",  # name of a built-in sensor
-        "next_date:rest+gfte",
-        "notifications:rest+gfte",
+        "A:restafval+gft, B:restafval+pmd",  # restafval used twice
+        "A:restafval+gft, a:pmd+papier",  # same name twice
+        "restafval:restafval+gft",  # name equals one of its own types
+        "A:restafval+gft, gft:pmd+papier",  # name equals another container's type
+        "Today:restafval+gft",  # name of a built-in sensor
+        "next_date:restafval+gft",
+        "notifications:restafval+gft",
     ],
 )
 def test_invalid_values_are_rejected(value):
@@ -123,10 +123,10 @@ def test_both_types_on_one_date_become_one_pickup():
     """Both types on one date become one pickup."""
     merged = merge_duo_containers(
         [
-            {"type": "rest", "date": "d1"},
-            {"type": "gfte", "date": "d1"},
+            {"type": "restafval", "date": "d1"},
+            {"type": "gft", "date": "d1"},
         ],
-        parse_duo_containers("Duo:rest+gfte"),
+        parse_duo_containers("Duo:restafval+gft"),
         set(),
     )
 
@@ -137,10 +137,10 @@ def test_a_pickup_of_either_type_is_a_pickup_of_the_container():
     """A pickup of either type is a pickup of the container."""
     merged = merge_duo_containers(
         [
-            {"type": "rest", "date": "d1"},
-            {"type": "gfte", "date": "d2"},
+            {"type": "restafval", "date": "d1"},
+            {"type": "gft", "date": "d2"},
         ],
-        parse_duo_containers("Duo:rest+gfte"),
+        parse_duo_containers("Duo:restafval+gft"),
         set(),
     )
 
@@ -153,7 +153,7 @@ def test_other_types_and_no_containers_are_untouched():
 
     assert merge_duo_containers(items, [], set()) is items
     assert (
-        merge_duo_containers(items, parse_duo_containers("Duo:rest+gfte"), set())
+        merge_duo_containers(items, parse_duo_containers("Duo:restafval+gft"), set())
         == items
     )
 
@@ -162,11 +162,11 @@ def test_an_excluded_member_is_left_out_of_the_container():
     """An excluded member is left out of the container."""
     merged = merge_duo_containers(
         [
-            {"type": "rest", "date": "d1"},
-            {"type": "gfte", "date": "d2"},
+            {"type": "restafval", "date": "d1"},
+            {"type": "gft", "date": "d2"},
         ],
-        parse_duo_containers("Duo:rest+gfte"),
-        {"gfte"},
+        parse_duo_containers("Duo:restafval+gft"),
+        {"gft"},
     )
 
     assert merged == [{"type": "duo", "date": "d1"}]
@@ -182,7 +182,7 @@ def test_transformer_gives_one_entry_per_container():
     assert data["restafval/gft"] == datetime(2026, 12, 15)
     assert data["papier/pmd"] == datetime(2026, 12, 22)
     assert data["kerstbo"] == datetime(2026, 12, 20)
-    for merged_type in ("rest", "gfte", "papier", "pmd"):
+    for merged_type in ("restafval", "gft", "papier", "pmd"):
         assert merged_type not in data
 
 
@@ -190,14 +190,14 @@ def test_transformer_without_the_option_is_unchanged():
     """Transformer without the option is unchanged."""
     data = _transform(duo="").waste_data_with_today
 
-    assert set(data) == {"rest", "gfte", "papier", "pmd", "kerstbo"}
+    assert set(data) == {"restafval", "gft", "papier", "pmd", "kerstbo"}
 
 
 def test_an_invalid_option_is_ignored():
     """An invalid option is ignored."""
     data = _transform(duo="garbage").waste_data_with_today
 
-    assert set(data) == {"rest", "gfte", "papier", "pmd", "kerstbo"}
+    assert set(data) == {"restafval", "gft", "papier", "pmd", "kerstbo"}
 
 
 def test_container_name_shows_in_the_day_and_next_sensors():
@@ -246,7 +246,7 @@ def test_container_sensor_is_named_after_the_container_and_lists_its_types():
 
     assert sensor._attr_name == "Restafval/GFT"
     assert sensor._attr_translation_key is None
-    assert sensor.extra_state_attributes["waste_types"] == ["rest", "gfte"]
+    assert sensor.extra_state_attributes["waste_types"] == ["restafval", "gft"]
 
 
 def test_regular_sensor_has_no_waste_types_attribute():
@@ -259,7 +259,7 @@ def test_regular_sensor_has_no_waste_types_attribute():
 
 def test_regular_sensor_without_the_option_has_no_waste_types_attribute():
     """Regular sensor without the option has no waste types attribute."""
-    sensor = _sensor("rest", duo="")
+    sensor = _sensor("restafval", duo="")
 
     assert "waste_types" not in sensor.extra_state_attributes
 
@@ -339,7 +339,7 @@ async def test_options_flow_duo_containers_default_to_empty(hass):
 
 def test_empty_entries_between_commas_are_skipped():
     """A trailing or doubled comma does not make the value invalid."""
-    containers = parse_duo_containers("Duo:rest+gfte,, ,")
+    containers = parse_duo_containers("Duo:restafval+gft,, ,")
 
     assert [c.name for c in containers] == ["Duo"]
 
@@ -372,11 +372,11 @@ async def test_options_flow_keeps_the_rejected_text(hass):
 
     form = await hass.config_entries.options.async_init(entry.entry_id)
     form = await hass.config_entries.options.async_configure(
-        form["flow_id"], {CONF_DUO_CONTAINERS: "today:rest+gfte"}
+        form["flow_id"], {CONF_DUO_CONTAINERS: "today:restafval+gft"}
     )
 
     assert form["errors"] == {CONF_DUO_CONTAINERS: "invalid_duo_containers"}
-    assert _suggested(form) == "today:rest+gfte"
+    assert _suggested(form) == "today:restafval+gft"
 
 
 # --- repairs ------------------------------------------------------------------

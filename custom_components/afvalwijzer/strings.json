@@ -67,7 +67,7 @@
           "calendar_show_collector": "Show collector name in calendar events"
         },
         "data_description": {
-          "duo_containers": "Containers holding two waste types, as name:type1+type2, comma separated. Example: Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd. Leave empty to turn off."
+          "duo_containers": "Containers holding two waste types, as name:type1+type2, comma separated. Example: Restafval/GFT:restafval+gft, Papier/PMD:papier+pmd. Leave empty to turn off."
         }
       }
     },

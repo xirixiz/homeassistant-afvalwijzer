@@ -415,11 +415,11 @@ To get one sensor per container, set **Duo containers** under the integration's 
 `name:type1+type2`, separated by commas:
 
 ```
-Restafval/GFT:rest+gfte, Papier/PMD:papier+pmd
+Restafval/GFT:restafval+gft, Papier/PMD:papier+pmd
 ```
 
 - The waste types are the ones the integration creates sensors for, so check the sensor names of your address first.
-  For Tilburg these are `rest`, `gfte`, `papier` and `pmd`.
+  For Tilburg these are `restafval`, `gft`, `papier` and `pmd`.
 - Each container gets one sensor, dated to the next pickup of either of its two types, with a `waste_types` attribute
   listing the two types. The two original sensors are no longer created.
 - The `today`, `tomorrow`, `day_after_tomorrow` and `next_type` sensors and the calendar show the container name.
