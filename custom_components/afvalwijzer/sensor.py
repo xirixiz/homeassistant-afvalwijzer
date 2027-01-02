@@ -25,6 +25,7 @@ from .const.const import (
     DOMAIN,
 )
 from .sensor_custom import CustomSensor
+from .sensor_diftar import DiftarSensor
 from .sensor_provider import ProviderSensor
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,6 +123,9 @@ async def async_setup_entry(
             async_add_entities(entities)
 
     _async_add_new_entities()
+
+    if diftar_coordinator := entry_data.get("diftar_coordinator"):
+        async_add_entities([DiftarSensor(diftar_coordinator, config)])
 
     if not known_provider_types and not known_custom_types:
         _LOGGER.warning(

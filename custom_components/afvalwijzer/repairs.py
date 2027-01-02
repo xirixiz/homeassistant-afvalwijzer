@@ -25,6 +25,7 @@ from .common.sensor_utils import (
 from .config_flow import ALL_COLLECTORS, unique_id_from
 from .const.const import (
     CONF_COLLECTOR,
+    CONF_DIFTAR_CODE,
     CONF_DUO_CONTAINERS,
     CONF_HOUSE_NUMBER,
     CONF_POSTAL_CODE,
@@ -32,6 +33,7 @@ from .const.const import (
     CONF_SUFFIX,
     DEFAULT_DEFAULT_LABEL,
     DOMAIN,
+    SENSOR_COLLECTORS_MIJNAFVALWIJZER,
     SENSOR_COLLECTORS_RECYCLEAPP,
     SPLIT_PROVIDERS,
 )
@@ -86,6 +88,9 @@ class _SwitchProviderRepairFlow(RepairsFlow):
     async def _async_switch(self, entry: ConfigEntry, provider: str) -> FlowResult:
         """Move the entry and its sensors to the new provider."""
         new_data = {**entry.data, CONF_COLLECTOR: provider}
+        if provider not in SENSOR_COLLECTORS_MIJNAFVALWIJZER:
+            # Without the code, the setup removes the diftar sensor
+            new_data.pop(CONF_DIFTAR_CODE, None)
         new_unique_id = unique_id_from(new_data)
         if any(
             other.unique_id == new_unique_id

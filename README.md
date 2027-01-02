@@ -333,6 +333,12 @@ sort:
   reverse: false
 ```
 
+## Diftar (mijnafvalwijzer)
+
+Some municipalities charge per collection (diftar). If yours shows a **Diftar** page on [mijnafvalwijzer.nl](https://www.mijnafvalwijzer.nl), enter the access code of that page as "Diftar code" when adding the integration, or later with **Reconfigure**.
+
+This adds a sensor with the number of residual waste (restafval) collections this year. Its attributes `last_collection_date` and `last_collection_volume` (in liters) describe the last one. The count is refreshed twice a day. Clearing the code or switching to another provider removes the sensor. The code is stored in Home Assistant and only sent to mijnafvalwijzer.nl.
+
 ## Contributing
 
 Bug reports and feature requests: please read [SUPPORT.md](.github/SUPPORT.md) first.

@@ -166,6 +166,7 @@ RESERVED_SENSOR_KIND_KEYS = frozenset(
         "next_type",
         "next_item",
         "notifications",
+        "diftar",
     }
 )
 
